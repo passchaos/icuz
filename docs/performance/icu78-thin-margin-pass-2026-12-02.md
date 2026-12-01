@@ -3,8 +3,8 @@
 The [fair-contract re-profile](icu78-suite-fair-contract-2026-12-01.md)
 left UCA sort key mixed (utf16) at 1.40x and Arabic shaping (utf16
 into) at 1.44x as the thinnest same-contract rows. This pass reworked
-the UTF-16 sort-key decode, the root-collation dispatch, and the
-tailored Latin NFD copy; the shaping row is unchanged. The
+the UTF-16 sort-key decode, the root-collation dispatch, the tailored Latin
+NFD copy, and the shaping UTF-16 decode. The
 [variant log](thin-margin-variants-2026-12-01.md) records what was
 kept and rejected.
 
@@ -45,8 +45,8 @@ Same-contract rows, ns/B, minimum of three rounds.
 
 The mixed UTF-16 row moved from 1.40x to 1.73x, the mixed reuse row
 from 1.33x to 1.55x, and the Swedish UTF-16 row from 1.40x to 1.64x.
-Swedish reuse improved from 1.30x to 1.41x, so the thinnest
-same-contract collation row is now Swedish reuse at 1.41x; the shaping
+Swedish reuse improved from 1.30x to 1.42x, so the thinnest
+same-contract collation row is now Swedish reuse at 1.42x; the shaping
 row is unchanged at 1.36-1.44x. The Chinese pinyin row gave back about
 3% in the full-suite binary while its reuse, code-point, and UTF-16
 variants stayed level; its margin remains above 2.5x.
