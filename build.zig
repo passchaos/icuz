@@ -84,6 +84,8 @@ pub fn build(b: *std.Build) void {
     const run_bench = b.addRunArtifact(bench);
     const bench_step = b.step("bench", "Run icuz microbenchmarks");
     bench_step.dependOn(&run_bench.step);
+    b.step("bench-build", "Build the icuz microbenchmark harness")
+        .dependOn(&b.addInstallArtifact(bench, .{}).step);
 
     const collation_bench = b.addExecutable(.{
         .name = "icuz-collation-bench",
