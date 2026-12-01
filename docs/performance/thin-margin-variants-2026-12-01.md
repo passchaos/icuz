@@ -165,3 +165,84 @@ larger algorithmic change exists.
   the heap-backed caller buffer with a 64-byte-aligned static buffer did
   not reduce the 3.1-3.8 ns/B spread of the UTF-16 shaping rows, so the
   remaining variance is environmental rather than heap placement.
+
+## Fourth pass: sort-key decode and dispatch
+
+The fair-contract profile left UCA sort key mixed (utf16) at 1.40x as
+the thinnest collation row. This pass targeted that row with a focused
+harness (`zig build bench-collation-build`) and then confirmed the kept
+changes on the full suite (`zig build bench-build`).
+
+### Kept
+
+- **Bulk UTF-16 decode.** `utf16.decodeInto` widens eight non-surrogate
+  units per iteration and leaves surrogate pairs and the tail to the
+  scalar loop. The earlier rejected windowed variant resumed the
+  iterator at every surrogate window; this loop consumes the whole
+  remainder, so focused UCA mixed (utf16) fell 4.56 -> 4.24 ns/B (-7%).
+- **Complex-entry fast path.** A side table caches the single-scalar
+  entry of every `.complex` BMP scalar (the l contraction, the ß
+  expansion, Arabic alef). The cached element is emitted directly when
+  the following scalar cannot extend a contraction: no following
+  scalar, a starter below U+0300 that is not a listed low-second
+  contraction, or a unique single-scalar entry. Supplementary
+  single-scalar entries take the same unique-entry check inline.
+  Focused mixed improved about 1%.
+- **Combined sink capacity check.** Both fused level sinks replaced the
+  three per-element level checks with one
+  `(primary_len | secondary_len | tertiary_len) < 2048` test. A level
+  can only be full for pathological expansions, and the caller reruns
+  the buffered path anyway. Focused mixed fell 4.19 -> 3.79 ns/B
+  (-10%).
+- **Out-of-line root fused emitter.** Inlining the changed
+  `appendRootLevelsFusedStrength` body into
+  `sortKeyCodepointsResolved` moved the tailored Latin and Chinese
+  cached-run loops enough to swing UCA sort key Swedish (reuse) by
+  -15% in the full-suite binary even though the focused Swedish rows
+  improved. Marking the strength-specialized body `noinline` restores
+  the full-suite rows while keeping the mixed win; the cost is one
+  call per key.
+- **Two-store NFD copy in the tailored Latin path.** One- and
+  two-scalar decompositions were written with `@memcpy`, which is a
+  call for eight bytes. Two stores per accented letter cut UCA sort
+  key Swedish (reuse) by 5% and German phonebook by 3% in the full
+  suite.
+
+Full-suite alternating A/B, base `228d086` against the final tree, min
+of three rounds (ns/B):
+
+| Row | Base | Final | Change |
+|---|---:|---:|---:|
+| UCA sort key mixed (utf16) | 4.272 | 3.802 | -11% |
+| UCA sort key mixed (reuse) | 4.467 | 4.259 | -5% |
+| UCA sort key Swedish (utf16) | 5.061 | 4.416 | -13% |
+| UCA sort key Swedish (reuse) | 5.431 | 5.105 | -6% |
+| UCA sort key Swedish | 5.522 | 5.199 | -6% |
+| UCA sort key German phonebook | 5.609 | 5.444 | -3% |
+| UCA sort key ASCII (reuse) | 2.133 | 2.120 | -1% |
+| UCA sort key Chinese pinyin | 1.305 | 1.346 | +3% |
+
+### Rejected
+
+- **ASCII-first dispatch.** Routing ASCII through the compact
+  `ascii_elements_table` before the root table measured parity
+  (focused mixed 3.79 -> 3.83 ns/B). The direct table's ASCII region
+  is already cache-resident, and the extra range test costs every
+  non-ASCII scalar a branch.
+- **Zero-weight-test elimination for direct entries.** A `.direct_full`
+  kind plus `appendFull` sink methods removed the three zero tests per
+  direct element but measured parity (focused mixed 3.73 vs 3.76
+  ns/B). The tests are perfectly predicted and the weights are already
+  in registers.
+- **Flat BMP inert bitmap in the code-point normalization scan.**
+  Re-confirmed the second-pass result: 2-4% slower (focused mixed
+  3.79 -> 3.97 ns/B). The flat table's cache footprint costs more than
+  the saved dependent load.
+- **Eight-wide Arabic-block decode in shaping.** Widening runs of
+  U+0600..U+07FF units in `decodeSource` measured 25-30% slower on the
+  focused shaping row (3.2-3.3 -> 4.3-4.5 ns/B). The benchmark's Arabic
+  runs are three to six units, so the vector probe never covers a full
+  window and its setup is pure overhead.
+- **Smaller complex fast table.** 1088 slots instead of 2048 changed
+  nothing on either row; the Swedish swing was code placement, not
+  table size.

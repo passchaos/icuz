@@ -778,6 +778,12 @@ pub fn main(init: std.process.Init.Minimal) !void {
             .fresh = true,
         },
         .{
+            .name = "Swedish (reuse)",
+            .text = swedish_text,
+            .options = .{ .locale = "sv" },
+            .reuse = true,
+        },
+        .{
             .name = "Swedish (utf16)",
             .text = swedish_text,
             .options = .{ .locale = "sv" },

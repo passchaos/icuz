@@ -4180,7 +4180,10 @@ fn normalizeNfdLatinInto(
                 return null;
             }
             if (length + entry.len > buffer.len) return null;
-            @memcpy(buffer[length..][0..entry.len], entry.parts[0..entry.len]);
+            // One- and two-scalar decompositions dominate accented prose;
+            // two stores beat a memcpy call for eight bytes.
+            buffer[length] = entry.parts[0];
+            if (entry.len == 2) buffer[length + 1] = entry.parts[1];
             length += entry.len;
             index += 1;
             continue;
