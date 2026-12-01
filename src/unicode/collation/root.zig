@@ -3892,7 +3892,11 @@ fn appendImplicitSortKey(
 
 /// Tailored variant of the Latin fast path: tailored rules are matched with
 /// the page index and every other code point comes from the root table.
-fn appendTailoredLatinSortKey(
+///
+/// Out of line so its fused level arrays and match loop have a stable
+/// placement; inlined, unrelated code shifts the Swedish, German, and
+/// Chinese tailored rows by up to ten percent. The call is once per key.
+noinline fn appendTailoredLatinSortKey(
     allocator: std.mem.Allocator,
     output: *std.ArrayList(u32),
     codepoints: []const u21,
