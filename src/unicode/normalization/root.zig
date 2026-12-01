@@ -2262,6 +2262,58 @@ fn hangulSyllableAt16(
     return lv;
 }
 
+/// Compose a run of L V (T) jamo groups into precomposed syllables and write
+/// them to `output`, bridging up to two ASCII units between groups. The
+/// caller has already emitted the text before `start` and handled the first
+/// group through `first_syllable`. Returns the offset one past the last
+/// consumed group. Kept out of line so the fused scan's hot blocks keep
+/// their layout.
+noinline fn composeJamoRun16(
+    allocator: std.mem.Allocator,
+    units: []const u16,
+    output: *std.ArrayList(u16),
+    start: usize,
+    first_end: usize,
+    first_syllable: u21,
+) error{OutOfMemory}!usize {
+    var cursor = first_end;
+    var syllable = first_syllable;
+    try output.ensureUnusedCapacity(allocator, units.len - start);
+    const spare = output.unusedCapacitySlice();
+    var written: usize = 0;
+    while (true) {
+        spare[written] = @intCast(syllable);
+        written += 1;
+        var probe = cursor;
+        while (probe < units.len and probe - cursor < 2 and
+            units[probe] < 0x80)
+        {
+            probe += 1;
+        }
+        if (probe >= units.len) break;
+        const l: u21 = units[probe];
+        if (l < hangul_l_base or l >= hangul_l_base + hangul_l_count) break;
+        var syllable_end: usize = undefined;
+        const next = hangulSyllableAt16(
+            units,
+            l,
+            probe + 1,
+            &syllable_end,
+        ) orelse break;
+        if (probe > cursor) {
+            @memcpy(
+                spare[written..][0 .. probe - cursor],
+                units[cursor..probe],
+            );
+            written += probe - cursor;
+        }
+        syllable = next;
+        cursor = syllable_end;
+    }
+    output.items.len += written;
+    return cursor;
+}
+
 /// True when `codepoint` belongs to the preceding starter segment. A scalar
 /// with combining class 0 normally starts a new segment, but composition
 /// seconds, Hangul V/T jamo, and scalars whose decomposition begins with a
@@ -2999,8 +3051,14 @@ fn normalizeFusedUtf16Into(
                         units[stable_start..start],
                     );
                 }
-                try sink.appendOne(composed);
-                index = syllable_end;
+                index = try composeJamoRun16(
+                    allocator,
+                    units,
+                    output,
+                    start,
+                    syllable_end,
+                    composed,
+                );
                 stable_start = index;
                 starter = null;
                 starter_offset = index;
@@ -6089,6 +6147,19 @@ test "UTF-16 NFC CJK fast path handles dakuten and block edges" {
         .{
             .input = &.{ 0xac00, ' ', 0x0301 },
             .expected = &.{ 0xac00, ' ', 0x0301 },
+        },
+        // Decomposed jamo groups batch across short ASCII bridges.
+        .{
+            .input = &.{ 0x1100, 0x1161, 0x11a8, ' ', 0x1100, 0x1161, 0x11a8 },
+            .expected = &.{ 0xac01, ' ', 0xac01 },
+        },
+        .{
+            .input = &.{ 0x1100, 0x1161, ' ', ' ', 0x1100, 0x1161 },
+            .expected = &.{ 0xac00, ' ', ' ', 0xac00 },
+        },
+        .{
+            .input = &.{ 0x1100, 0x1161, ' ', ' ', ' ', 0x1100, 0x1161 },
+            .expected = &.{ 0xac00, ' ', ' ', ' ', 0xac00 },
         },
     };
     for (cases) |case| {
