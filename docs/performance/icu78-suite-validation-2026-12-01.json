@@ -1,0 +1,4185 @@
+{
+ "date": "2026-12-01",
+ "cpu": 4,
+ "rounds": 3,
+ "commit": "5b16c84",
+ "icu": {
+  "version": "78.3",
+  "package": "/home/passchaos/.cache/rattler/cache/bld/pkgs/icu-78.3-h33c6efd_0",
+  "compiler": "g++ 13 -O2 -std=c++17"
+ },
+ "icuz": {
+  "build": "zig build bench-build (ReleaseFast)",
+  "rounds": [
+   {
+    "General_Category": {
+     "value": 0.355,
+     "unit": "ns/op"
+    },
+    "Alphabetic": {
+     "value": 0.412,
+     "unit": "ns/op"
+    },
+    "Uppercase": {
+     "value": 0.412,
+     "unit": "ns/op"
+    },
+    "Lowercase": {
+     "value": 0.412,
+     "unit": "ns/op"
+    },
+    "Math": {
+     "value": 0.412,
+     "unit": "ns/op"
+    },
+    "Canonical_Combining_Class": {
+     "value": 0.355,
+     "unit": "ns/op"
+    },
+    "NFC_Quick_Check": {
+     "value": 0.414,
+     "unit": "ns/op"
+    },
+    "Script": {
+     "value": 0.355,
+     "unit": "ns/op"
+    },
+    "Bidi_Class": {
+     "value": 0.355,
+     "unit": "ns/op"
+    },
+    "Line_Break": {
+     "value": 0.354,
+     "unit": "ns/op"
+    },
+    "UnicodeSet contains": {
+     "value": 0.452,
+     "unit": "ns/op"
+    },
+    "UnicodeSet contains complement": {
+     "value": 0.452,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver [a]": {
+     "value": 26.336,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver Alphabetic": {
+     "value": 397.715,
+     "unit": "ns/op"
+    },
+    "UnicodeSet difference": {
+     "value": 1554.145,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver Uppercase": {
+     "value": 19934.02,
+     "unit": "ns/op"
+    },
+    "UCA sort key ASCII": {
+     "value": 2.274,
+     "unit": "ns/B"
+    },
+    "UCA sort key mixed": {
+     "value": 5.777,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish root": {
+     "value": 5.188,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish": {
+     "value": 5.64,
+     "unit": "ns/B"
+    },
+    "UCA sort key German phonebook": {
+     "value": 5.776,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese root": {
+     "value": 0.964,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese pinyin": {
+     "value": 1.434,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese stroke": {
+     "value": 1.405,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese zhuyin": {
+     "value": 1.425,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long": {
+     "value": 2.244,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long pinyin": {
+     "value": 2.869,
+     "unit": "ns/B"
+    },
+    "UCA sort key ASCII (cp)": {
+     "value": 1.539,
+     "unit": "ns/B"
+    },
+    "UCA sort key mixed (cp)": {
+     "value": 4.463,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese root (cp)": {
+     "value": 0.62,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese pinyin (cp)": {
+     "value": 1.022,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish (cp)": {
+     "value": 4.44,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish root (cp)": {
+     "value": 4.134,
+     "unit": "ns/B"
+    },
+    "UCA sort key ASCII (reuse)": {
+     "value": 2.155,
+     "unit": "ns/B"
+    },
+    "UCA sort key mixed (reuse)": {
+     "value": 5.602,
+     "unit": "ns/B"
+    },
+    "UCA sort key German phonebook (reuse)": {
+     "value": 5.68,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish (reuse)": {
+     "value": 5.479,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese pinyin (reuse)": {
+     "value": 1.26,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long (reuse)": {
+     "value": 0.796,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long pinyin (reuse)": {
+     "value": 1.295,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese pinyin (utf16)": {
+     "value": 1.395,
+     "unit": "ns/B"
+    },
+    "UCA sort key mixed (utf16)": {
+     "value": 5.259,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish (utf16)": {
+     "value": 5.159,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish (collator)": {
+     "value": 5.57,
+     "unit": "ns/B"
+    },
+    "UCA compare mixed": {
+     "value": 28.572,
+     "unit": "ns/op"
+    },
+    "UCA compare Swedish": {
+     "value": 30.643,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed (alloc)": {
+     "value": 27.199,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed early": {
+     "value": 25.848,
+     "unit": "ns/op"
+    },
+    "UCA compare Chinese long": {
+     "value": 699.242,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed (assume valid)": {
+     "value": 11.026,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed early (assume valid)": {
+     "value": 4.021,
+     "unit": "ns/op"
+    },
+    "UCA compare Chinese long (assume valid)": {
+     "value": 105.802,
+     "unit": "ns/op"
+    },
+    "UCA compare Swedish (assume valid)": {
+     "value": 6.014,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed (utf16)": {
+     "value": 5.268,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed early (utf16)": {
+     "value": 2.758,
+     "unit": "ns/op"
+    },
+    "UCA compare Swedish (utf16)": {
+     "value": 10.022,
+     "unit": "ns/op"
+    },
+    "UCA sort key Chinese pinyin (collator)": {
+     "value": 1.3,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-16LE ASCII (alloc)": {
+     "value": 0.341,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-16LE ASCII": {
+     "value": 0.186,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-16LE Chinese": {
+     "value": 0.127,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-8 ASCII": {
+     "value": 0.134,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-8 Chinese": {
+     "value": 0.122,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-32LE ASCII": {
+     "value": 0.118,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-32LE Chinese": {
+     "value": 0.18,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-8 ASCII": {
+     "value": 0.141,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-8 Chinese": {
+     "value": 0.147,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-32LE ASCII": {
+     "value": 0.184,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-32LE Chinese": {
+     "value": 0.072,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-16LE ASCII": {
+     "value": 0.252,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-16LE Chinese": {
+     "value": 0.093,
+     "unit": "ns/B"
+    },
+    "windows-1252 -> UTF-8 accents": {
+     "value": 0.683,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> windows-1252 accents": {
+     "value": 0.81,
+     "unit": "ns/B"
+    },
+    "IBM866 -> UTF-8 Russian": {
+     "value": 0.555,
+     "unit": "ns/B"
+    },
+    "GBK -> UTF-16LE Chinese": {
+     "value": 0.675,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> GBK Chinese": {
+     "value": 0.458,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> windows-1252 ASCII": {
+     "value": 0.125,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> GBK Chinese": {
+     "value": 0.801,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> Shift_JIS Japanese": {
+     "value": 0.82,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> EUC-KR Korean": {
+     "value": 0.761,
+     "unit": "ns/B"
+    },
+    "GBK -> UTF-8 Chinese": {
+     "value": 1.347,
+     "unit": "ns/B"
+    },
+    "Latin-ASCII ASCII": {
+     "value": 0.383,
+     "unit": "ns/B"
+    },
+    "Latin-ASCII Swedish": {
+     "value": 8.662,
+     "unit": "ns/B"
+    },
+    "Fullwidth-Halfwidth": {
+     "value": 4.095,
+     "unit": "ns/B"
+    },
+    "Georgian-Latin-BGN": {
+     "value": 7.095,
+     "unit": "ns/B"
+    },
+    "Russian-Latin-BGN": {
+     "value": 14.016,
+     "unit": "ns/B"
+    },
+    "Greek-Latin-BGN": {
+     "value": 12.166,
+     "unit": "ns/B"
+    },
+    "Katakana-Latin-BGN": {
+     "value": 16.462,
+     "unit": "ns/B"
+    },
+    "Amharic-Latin-BGN": {
+     "value": 10.119,
+     "unit": "ns/B"
+    },
+    "Ukrainian-Latin-BGN": {
+     "value": 11.683,
+     "unit": "ns/B"
+    },
+    "decimal number": {
+     "value": 67.933,
+     "unit": "ns/op"
+    },
+    "parse decimal": {
+     "value": 38.572,
+     "unit": "ns/op"
+    },
+    "parse decimal de": {
+     "value": 39.062,
+     "unit": "ns/op"
+    },
+    "search word": {
+     "value": 22.184,
+     "unit": "ns/op"
+    },
+    "search missing": {
+     "value": 141.858,
+     "unit": "ns/op"
+    },
+    "search Swedish": {
+     "value": 25.818,
+     "unit": "ns/op"
+    },
+    "search missing Swedish": {
+     "value": 489.88,
+     "unit": "ns/op"
+    },
+    "scientific number": {
+     "value": 87.686,
+     "unit": "ns/op"
+    },
+    "compact number": {
+     "value": 125.251,
+     "unit": "ns/op"
+    },
+    "currency name": {
+     "value": 130.764,
+     "unit": "ns/op"
+    },
+    "currency standard": {
+     "value": 132.53,
+     "unit": "ns/op"
+    },
+    "accounting currency": {
+     "value": 136.578,
+     "unit": "ns/op"
+    },
+    "number skeleton": {
+     "value": 140.722,
+     "unit": "ns/op"
+    },
+    "canonicalize en-US": {
+     "value": 60.628,
+     "unit": "ns/op"
+    },
+    "canonicalize zh-hant-tw": {
+     "value": 71.244,
+     "unit": "ns/op"
+    },
+    "canonicalize sh-RS": {
+     "value": 74.13,
+     "unit": "ns/op"
+    },
+    "canonicalize sr-Latn-RS": {
+     "value": 58.029,
+     "unit": "ns/op"
+    },
+    "Arabic shaping": {
+     "value": 4.076,
+     "unit": "ns/B"
+    },
+    "Arabic shaping (utf16)": {
+     "value": 3.597,
+     "unit": "ns/B"
+    },
+    "spoof bidi skeleton": {
+     "value": 96.755,
+     "unit": "ns/op"
+    },
+    "idna toASCII": {
+     "value": 208.493,
+     "unit": "ns/op"
+    },
+    "idna toUnicode": {
+     "value": 128.684,
+     "unit": "ns/op"
+    },
+    "list format 4 items": {
+     "value": 75.596,
+     "unit": "ns/op"
+    },
+    "relative time": {
+     "value": 99.593,
+     "unit": "ns/op"
+    },
+    "unit format": {
+     "value": 117.321,
+     "unit": "ns/op"
+    },
+    "date full format": {
+     "value": 64.891,
+     "unit": "ns/op"
+    },
+    "detect UTF-8 English": {
+     "value": 47.202,
+     "unit": "ns/B"
+    },
+    "detect GBK Chinese": {
+     "value": 39.15,
+     "unit": "ns/B"
+    },
+    "char name": {
+     "value": 18.519,
+     "unit": "ns/op"
+    },
+    "find by name": {
+     "value": 128.435,
+     "unit": "ns/op"
+    },
+    "title ASCII": {
+     "value": 2.856,
+     "unit": "ns/B"
+    },
+    "title mixed": {
+     "value": 8.526,
+     "unit": "ns/B"
+    },
+    "title German": {
+     "value": 4.332,
+     "unit": "ns/B"
+    },
+    "plural en": {
+     "value": 10.717,
+     "unit": "ns/op"
+    },
+    "plural ru": {
+     "value": 33.082,
+     "unit": "ns/op"
+    },
+    "ordinal en": {
+     "value": 20.885,
+     "unit": "ns/op"
+    },
+    "bidi ASCII": {
+     "value": 165.623,
+     "unit": "ns/op"
+    },
+    "bidi mixed": {
+     "value": 626.79,
+     "unit": "ns/op"
+    },
+    "bidi RTL": {
+     "value": 886.02,
+     "unit": "ns/op"
+    },
+    "literal matches": {
+     "value": 5.843,
+     "unit": "ns/op"
+    },
+    "literal matches miss": {
+     "value": 4.009,
+     "unit": "ns/op"
+    },
+    "class matches miss": {
+     "value": 9.274,
+     "unit": "ns/op"
+    },
+    "literal lookingAt": {
+     "value": 5.457,
+     "unit": "ns/op"
+    },
+    "literal lookingAt miss": {
+     "value": 4.961,
+     "unit": "ns/op"
+    },
+    "compile literal": {
+     "value": 359.537,
+     "unit": "ns/op"
+    },
+    "compile class": {
+     "value": 727.46,
+     "unit": "ns/op"
+    },
+    "compile alternation": {
+     "value": 508.54,
+     "unit": "ns/op"
+    },
+    "compile lookbehind": {
+     "value": 540.822,
+     "unit": "ns/op"
+    },
+    "compile word boundary": {
+     "value": 504.88,
+     "unit": "ns/op"
+    },
+    "compile word class": {
+     "value": 837.601,
+     "unit": "ns/op"
+    },
+    "matcher create": {
+     "value": 100.166,
+     "unit": "ns/op"
+    },
+    "matcher create class": {
+     "value": 119.983,
+     "unit": "ns/op"
+    },
+    "grapheme ASCII": {
+     "value": 0.944,
+     "unit": "ns/B"
+    },
+    "grapheme mixed": {
+     "value": 2.109,
+     "unit": "ns/B"
+    },
+    "word ASCII": {
+     "value": 1.641,
+     "unit": "ns/B"
+    },
+    "word mixed": {
+     "value": 4.027,
+     "unit": "ns/B"
+    },
+    "word Thai dictionary": {
+     "value": 7.859,
+     "unit": "ns/B"
+    },
+    "word CJK dictionary": {
+     "value": 14.382,
+     "unit": "ns/B"
+    },
+    "line break ASCII": {
+     "value": 2.701,
+     "unit": "ns/B"
+    },
+    "line break mixed": {
+     "value": 2.61,
+     "unit": "ns/B"
+    },
+    "line break Chinese": {
+     "value": 2.391,
+     "unit": "ns/B"
+    },
+    "line break e+marks": {
+     "value": 2.671,
+     "unit": "ns/B"
+    },
+    "line break jamo": {
+     "value": 1.757,
+     "unit": "ns/B"
+    },
+    "sentence ASCII": {
+     "value": 1.417,
+     "unit": "ns/B"
+    },
+    "sentence mixed": {
+     "value": 1.609,
+     "unit": "ns/B"
+    },
+    "isNormalized ASCII": {
+     "value": 0.037,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.412,
+     "unit": "ns/B"
+    },
+    "NFC ASCII": {
+     "value": 0.062,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese": {
+     "value": 0.186,
+     "unit": "ns/B"
+    },
+    "NFC Chinese": {
+     "value": 0.212,
+     "unit": "ns/B"
+    },
+    "isNormalized Georgian": {
+     "value": 0.231,
+     "unit": "ns/B"
+    },
+    "NFC Georgian": {
+     "value": 0.242,
+     "unit": "ns/B"
+    },
+    "NFC Georgian (utf16 reuse)": {
+     "value": 0.194,
+     "unit": "ns/B"
+    },
+    "NFC Hebrew (utf16 reuse)": {
+     "value": 0.378,
+     "unit": "ns/B"
+    },
+    "NFC Arabic (utf16 reuse)": {
+     "value": 0.225,
+     "unit": "ns/B"
+    },
+    "NFC Devanagari (utf16 reuse)": {
+     "value": 0.26,
+     "unit": "ns/B"
+    },
+    "NFC Thai (utf16 reuse)": {
+     "value": 0.293,
+     "unit": "ns/B"
+    },
+    "NFC Amharic (utf16 reuse)": {
+     "value": 0.248,
+     "unit": "ns/B"
+    },
+    "NFC Korean": {
+     "value": 0.609,
+     "unit": "ns/B"
+    },
+    "NFC Korean (reuse)": {
+     "value": 0.616,
+     "unit": "ns/B"
+    },
+    "NFC Korean (utf16 reuse)": {
+     "value": 0.402,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.123,
+     "unit": "ns/B"
+    },
+    "NFC mixed (reuse)": {
+     "value": 0.988,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (reuse)": {
+     "value": 0.218,
+     "unit": "ns/B"
+    },
+    "NFC precomposed": {
+     "value": 0.572,
+     "unit": "ns/B"
+    },
+    "NFC e+marks": {
+     "value": 4.647,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (reuse)": {
+     "value": 4.523,
+     "unit": "ns/B"
+    },
+    "NFC Japanese": {
+     "value": 0.329,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (reuse)": {
+     "value": 0.324,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16 reuse)": {
+     "value": 0.431,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.067,
+     "unit": "ns/B"
+    },
+    "NFC jamo (reuse)": {
+     "value": 0.826,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16 reuse)": {
+     "value": 0.903,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16)": {
+     "value": 1.057,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16)": {
+     "value": 0.415,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (utf16 reuse)": {
+     "value": 4.287,
+     "unit": "ns/B"
+    },
+    "NFC jamo (utf16 reuse)": {
+     "value": 0.812,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (utf16 reuse)": {
+     "value": 0.201,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed (utf16)": {
+     "value": 0.284,
+     "unit": "ns/B"
+    },
+    "isNormalized e+marks (utf16)": {
+     "value": 0.167,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese (utf16)": {
+     "value": 0.152,
+     "unit": "ns/B"
+    },
+    "NFC mixed codepoints": {
+     "value": 2.898,
+     "unit": "ns/B"
+    },
+    "lower ASCII": {
+     "value": 0.155,
+     "unit": "ns/B"
+    },
+    "case fold ASCII": {
+     "value": 0.16,
+     "unit": "ns/B"
+    },
+    "lower mixed": {
+     "value": 1.347,
+     "unit": "ns/B"
+    },
+    "case fold mixed": {
+     "value": 1.413,
+     "unit": "ns/B"
+    },
+    "full lower ASCII": {
+     "value": 0.206,
+     "unit": "ns/B"
+    },
+    "full upper ASCII": {
+     "value": 0.216,
+     "unit": "ns/B"
+    },
+    "full lower mixed": {
+     "value": 1.432,
+     "unit": "ns/B"
+    },
+    "full upper mixed": {
+     "value": 1.462,
+     "unit": "ns/B"
+    },
+    "full lower German": {
+     "value": 0.779,
+     "unit": "ns/B"
+    },
+    "full upper German": {
+     "value": 0.89,
+     "unit": "ns/B"
+    },
+    "full lower Greek sigma": {
+     "value": 1.657,
+     "unit": "ns/B"
+    },
+    "lower mixed (utf16)": {
+     "value": 0.601,
+     "unit": "ns/B"
+    },
+    "case fold mixed (utf16)": {
+     "value": 0.713,
+     "unit": "ns/B"
+    },
+    "lower ASCII (utf16)": {
+     "value": 0.115,
+     "unit": "ns/B"
+    }
+   },
+   {
+    "General_Category": {
+     "value": 0.357,
+     "unit": "ns/op"
+    },
+    "Alphabetic": {
+     "value": 0.412,
+     "unit": "ns/op"
+    },
+    "Uppercase": {
+     "value": 0.412,
+     "unit": "ns/op"
+    },
+    "Lowercase": {
+     "value": 0.412,
+     "unit": "ns/op"
+    },
+    "Math": {
+     "value": 0.412,
+     "unit": "ns/op"
+    },
+    "Canonical_Combining_Class": {
+     "value": 0.355,
+     "unit": "ns/op"
+    },
+    "NFC_Quick_Check": {
+     "value": 0.415,
+     "unit": "ns/op"
+    },
+    "Script": {
+     "value": 0.355,
+     "unit": "ns/op"
+    },
+    "Bidi_Class": {
+     "value": 0.356,
+     "unit": "ns/op"
+    },
+    "Line_Break": {
+     "value": 0.355,
+     "unit": "ns/op"
+    },
+    "UnicodeSet contains": {
+     "value": 0.451,
+     "unit": "ns/op"
+    },
+    "UnicodeSet contains complement": {
+     "value": 0.452,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver [a]": {
+     "value": 25.584,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver Alphabetic": {
+     "value": 399.26,
+     "unit": "ns/op"
+    },
+    "UnicodeSet difference": {
+     "value": 1581.585,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver Uppercase": {
+     "value": 20247.385,
+     "unit": "ns/op"
+    },
+    "UCA sort key ASCII": {
+     "value": 2.28,
+     "unit": "ns/B"
+    },
+    "UCA sort key mixed": {
+     "value": 5.665,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish root": {
+     "value": 5.216,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish": {
+     "value": 5.633,
+     "unit": "ns/B"
+    },
+    "UCA sort key German phonebook": {
+     "value": 5.768,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese root": {
+     "value": 0.961,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese pinyin": {
+     "value": 1.426,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese stroke": {
+     "value": 1.364,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese zhuyin": {
+     "value": 1.409,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long": {
+     "value": 2.227,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long pinyin": {
+     "value": 2.884,
+     "unit": "ns/B"
+    },
+    "UCA sort key ASCII (cp)": {
+     "value": 1.55,
+     "unit": "ns/B"
+    },
+    "UCA sort key mixed (cp)": {
+     "value": 4.446,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese root (cp)": {
+     "value": 0.625,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese pinyin (cp)": {
+     "value": 1.012,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish (cp)": {
+     "value": 4.528,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish root (cp)": {
+     "value": 4.191,
+     "unit": "ns/B"
+    },
+    "UCA sort key ASCII (reuse)": {
+     "value": 2.136,
+     "unit": "ns/B"
+    },
+    "UCA sort key mixed (reuse)": {
+     "value": 5.589,
+     "unit": "ns/B"
+    },
+    "UCA sort key German phonebook (reuse)": {
+     "value": 5.635,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish (reuse)": {
+     "value": 5.521,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese pinyin (reuse)": {
+     "value": 1.312,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long (reuse)": {
+     "value": 0.797,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long pinyin (reuse)": {
+     "value": 1.295,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese pinyin (utf16)": {
+     "value": 1.479,
+     "unit": "ns/B"
+    },
+    "UCA sort key mixed (utf16)": {
+     "value": 5.275,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish (utf16)": {
+     "value": 5.216,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish (collator)": {
+     "value": 5.587,
+     "unit": "ns/B"
+    },
+    "UCA compare mixed": {
+     "value": 26.963,
+     "unit": "ns/op"
+    },
+    "UCA compare Swedish": {
+     "value": 30.941,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed (alloc)": {
+     "value": 29.533,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed early": {
+     "value": 25.85,
+     "unit": "ns/op"
+    },
+    "UCA compare Chinese long": {
+     "value": 701.139,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed (assume valid)": {
+     "value": 11.026,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed early (assume valid)": {
+     "value": 4.021,
+     "unit": "ns/op"
+    },
+    "UCA compare Chinese long (assume valid)": {
+     "value": 106.081,
+     "unit": "ns/op"
+    },
+    "UCA compare Swedish (assume valid)": {
+     "value": 6.014,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed (utf16)": {
+     "value": 5.013,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed early (utf16)": {
+     "value": 2.758,
+     "unit": "ns/op"
+    },
+    "UCA compare Swedish (utf16)": {
+     "value": 10.024,
+     "unit": "ns/op"
+    },
+    "UCA sort key Chinese pinyin (collator)": {
+     "value": 1.349,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-16LE ASCII (alloc)": {
+     "value": 0.346,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-16LE ASCII": {
+     "value": 0.178,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-16LE Chinese": {
+     "value": 0.128,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-8 ASCII": {
+     "value": 0.137,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-8 Chinese": {
+     "value": 0.121,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-32LE ASCII": {
+     "value": 0.122,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-32LE Chinese": {
+     "value": 0.18,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-8 ASCII": {
+     "value": 0.141,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-8 Chinese": {
+     "value": 0.147,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-32LE ASCII": {
+     "value": 0.204,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-32LE Chinese": {
+     "value": 0.076,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-16LE ASCII": {
+     "value": 0.256,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-16LE Chinese": {
+     "value": 0.095,
+     "unit": "ns/B"
+    },
+    "windows-1252 -> UTF-8 accents": {
+     "value": 0.684,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> windows-1252 accents": {
+     "value": 0.761,
+     "unit": "ns/B"
+    },
+    "IBM866 -> UTF-8 Russian": {
+     "value": 0.541,
+     "unit": "ns/B"
+    },
+    "GBK -> UTF-16LE Chinese": {
+     "value": 0.676,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> GBK Chinese": {
+     "value": 0.458,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> windows-1252 ASCII": {
+     "value": 0.125,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> GBK Chinese": {
+     "value": 0.798,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> Shift_JIS Japanese": {
+     "value": 0.818,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> EUC-KR Korean": {
+     "value": 0.756,
+     "unit": "ns/B"
+    },
+    "GBK -> UTF-8 Chinese": {
+     "value": 1.368,
+     "unit": "ns/B"
+    },
+    "Latin-ASCII ASCII": {
+     "value": 0.386,
+     "unit": "ns/B"
+    },
+    "Latin-ASCII Swedish": {
+     "value": 8.684,
+     "unit": "ns/B"
+    },
+    "Fullwidth-Halfwidth": {
+     "value": 4.105,
+     "unit": "ns/B"
+    },
+    "Georgian-Latin-BGN": {
+     "value": 7.135,
+     "unit": "ns/B"
+    },
+    "Russian-Latin-BGN": {
+     "value": 13.901,
+     "unit": "ns/B"
+    },
+    "Greek-Latin-BGN": {
+     "value": 12.133,
+     "unit": "ns/B"
+    },
+    "Katakana-Latin-BGN": {
+     "value": 16.469,
+     "unit": "ns/B"
+    },
+    "Amharic-Latin-BGN": {
+     "value": 10.077,
+     "unit": "ns/B"
+    },
+    "Ukrainian-Latin-BGN": {
+     "value": 11.663,
+     "unit": "ns/B"
+    },
+    "decimal number": {
+     "value": 67.434,
+     "unit": "ns/op"
+    },
+    "parse decimal": {
+     "value": 39.133,
+     "unit": "ns/op"
+    },
+    "parse decimal de": {
+     "value": 39.108,
+     "unit": "ns/op"
+    },
+    "search word": {
+     "value": 22.272,
+     "unit": "ns/op"
+    },
+    "search missing": {
+     "value": 123.062,
+     "unit": "ns/op"
+    },
+    "search Swedish": {
+     "value": 26.903,
+     "unit": "ns/op"
+    },
+    "search missing Swedish": {
+     "value": 574.031,
+     "unit": "ns/op"
+    },
+    "scientific number": {
+     "value": 86.884,
+     "unit": "ns/op"
+    },
+    "compact number": {
+     "value": 125.125,
+     "unit": "ns/op"
+    },
+    "currency name": {
+     "value": 130.326,
+     "unit": "ns/op"
+    },
+    "currency standard": {
+     "value": 132.258,
+     "unit": "ns/op"
+    },
+    "accounting currency": {
+     "value": 136.28,
+     "unit": "ns/op"
+    },
+    "number skeleton": {
+     "value": 140.922,
+     "unit": "ns/op"
+    },
+    "canonicalize en-US": {
+     "value": 67.906,
+     "unit": "ns/op"
+    },
+    "canonicalize zh-hant-tw": {
+     "value": 78.583,
+     "unit": "ns/op"
+    },
+    "canonicalize sh-RS": {
+     "value": 80.909,
+     "unit": "ns/op"
+    },
+    "canonicalize sr-Latn-RS": {
+     "value": 65.015,
+     "unit": "ns/op"
+    },
+    "Arabic shaping": {
+     "value": 4.055,
+     "unit": "ns/B"
+    },
+    "Arabic shaping (utf16)": {
+     "value": 3.639,
+     "unit": "ns/B"
+    },
+    "spoof bidi skeleton": {
+     "value": 97.116,
+     "unit": "ns/op"
+    },
+    "idna toASCII": {
+     "value": 206.667,
+     "unit": "ns/op"
+    },
+    "idna toUnicode": {
+     "value": 126.959,
+     "unit": "ns/op"
+    },
+    "list format 4 items": {
+     "value": 73.132,
+     "unit": "ns/op"
+    },
+    "relative time": {
+     "value": 100.862,
+     "unit": "ns/op"
+    },
+    "unit format": {
+     "value": 117.991,
+     "unit": "ns/op"
+    },
+    "date full format": {
+     "value": 62.717,
+     "unit": "ns/op"
+    },
+    "detect UTF-8 English": {
+     "value": 47.63,
+     "unit": "ns/B"
+    },
+    "detect GBK Chinese": {
+     "value": 39.365,
+     "unit": "ns/B"
+    },
+    "char name": {
+     "value": 18.595,
+     "unit": "ns/op"
+    },
+    "find by name": {
+     "value": 125.892,
+     "unit": "ns/op"
+    },
+    "title ASCII": {
+     "value": 2.831,
+     "unit": "ns/B"
+    },
+    "title mixed": {
+     "value": 8.549,
+     "unit": "ns/B"
+    },
+    "title German": {
+     "value": 4.245,
+     "unit": "ns/B"
+    },
+    "plural en": {
+     "value": 10.297,
+     "unit": "ns/op"
+    },
+    "plural ru": {
+     "value": 33.029,
+     "unit": "ns/op"
+    },
+    "ordinal en": {
+     "value": 20.89,
+     "unit": "ns/op"
+    },
+    "bidi ASCII": {
+     "value": 166.807,
+     "unit": "ns/op"
+    },
+    "bidi mixed": {
+     "value": 630.063,
+     "unit": "ns/op"
+    },
+    "bidi RTL": {
+     "value": 916.92,
+     "unit": "ns/op"
+    },
+    "literal matches": {
+     "value": 5.827,
+     "unit": "ns/op"
+    },
+    "literal matches miss": {
+     "value": 4.01,
+     "unit": "ns/op"
+    },
+    "class matches miss": {
+     "value": 9.417,
+     "unit": "ns/op"
+    },
+    "literal lookingAt": {
+     "value": 5.459,
+     "unit": "ns/op"
+    },
+    "literal lookingAt miss": {
+     "value": 4.813,
+     "unit": "ns/op"
+    },
+    "compile literal": {
+     "value": 358.308,
+     "unit": "ns/op"
+    },
+    "compile class": {
+     "value": 736.93,
+     "unit": "ns/op"
+    },
+    "compile alternation": {
+     "value": 522.873,
+     "unit": "ns/op"
+    },
+    "compile lookbehind": {
+     "value": 554.877,
+     "unit": "ns/op"
+    },
+    "compile word boundary": {
+     "value": 511.938,
+     "unit": "ns/op"
+    },
+    "compile word class": {
+     "value": 841.001,
+     "unit": "ns/op"
+    },
+    "matcher create": {
+     "value": 101.743,
+     "unit": "ns/op"
+    },
+    "matcher create class": {
+     "value": 121.38,
+     "unit": "ns/op"
+    },
+    "grapheme ASCII": {
+     "value": 0.916,
+     "unit": "ns/B"
+    },
+    "grapheme mixed": {
+     "value": 2.132,
+     "unit": "ns/B"
+    },
+    "word ASCII": {
+     "value": 1.636,
+     "unit": "ns/B"
+    },
+    "word mixed": {
+     "value": 4.066,
+     "unit": "ns/B"
+    },
+    "word Thai dictionary": {
+     "value": 7.829,
+     "unit": "ns/B"
+    },
+    "word CJK dictionary": {
+     "value": 14.407,
+     "unit": "ns/B"
+    },
+    "line break ASCII": {
+     "value": 2.715,
+     "unit": "ns/B"
+    },
+    "line break mixed": {
+     "value": 2.604,
+     "unit": "ns/B"
+    },
+    "line break Chinese": {
+     "value": 2.476,
+     "unit": "ns/B"
+    },
+    "line break e+marks": {
+     "value": 2.847,
+     "unit": "ns/B"
+    },
+    "line break jamo": {
+     "value": 1.829,
+     "unit": "ns/B"
+    },
+    "sentence ASCII": {
+     "value": 1.398,
+     "unit": "ns/B"
+    },
+    "sentence mixed": {
+     "value": 1.617,
+     "unit": "ns/B"
+    },
+    "isNormalized ASCII": {
+     "value": 0.037,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.412,
+     "unit": "ns/B"
+    },
+    "NFC ASCII": {
+     "value": 0.062,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese": {
+     "value": 0.194,
+     "unit": "ns/B"
+    },
+    "NFC Chinese": {
+     "value": 0.22,
+     "unit": "ns/B"
+    },
+    "isNormalized Georgian": {
+     "value": 0.231,
+     "unit": "ns/B"
+    },
+    "NFC Georgian": {
+     "value": 0.242,
+     "unit": "ns/B"
+    },
+    "NFC Georgian (utf16 reuse)": {
+     "value": 0.168,
+     "unit": "ns/B"
+    },
+    "NFC Hebrew (utf16 reuse)": {
+     "value": 0.382,
+     "unit": "ns/B"
+    },
+    "NFC Arabic (utf16 reuse)": {
+     "value": 0.221,
+     "unit": "ns/B"
+    },
+    "NFC Devanagari (utf16 reuse)": {
+     "value": 0.26,
+     "unit": "ns/B"
+    },
+    "NFC Thai (utf16 reuse)": {
+     "value": 0.293,
+     "unit": "ns/B"
+    },
+    "NFC Amharic (utf16 reuse)": {
+     "value": 0.251,
+     "unit": "ns/B"
+    },
+    "NFC Korean": {
+     "value": 0.614,
+     "unit": "ns/B"
+    },
+    "NFC Korean (reuse)": {
+     "value": 0.615,
+     "unit": "ns/B"
+    },
+    "NFC Korean (utf16 reuse)": {
+     "value": 0.403,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.12,
+     "unit": "ns/B"
+    },
+    "NFC mixed (reuse)": {
+     "value": 0.994,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (reuse)": {
+     "value": 0.22,
+     "unit": "ns/B"
+    },
+    "NFC precomposed": {
+     "value": 0.575,
+     "unit": "ns/B"
+    },
+    "NFC e+marks": {
+     "value": 4.659,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (reuse)": {
+     "value": 4.594,
+     "unit": "ns/B"
+    },
+    "NFC Japanese": {
+     "value": 0.352,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (reuse)": {
+     "value": 0.358,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16 reuse)": {
+     "value": 0.434,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.068,
+     "unit": "ns/B"
+    },
+    "NFC jamo (reuse)": {
+     "value": 0.825,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16 reuse)": {
+     "value": 0.918,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16)": {
+     "value": 1.056,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16)": {
+     "value": 0.42,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (utf16 reuse)": {
+     "value": 4.287,
+     "unit": "ns/B"
+    },
+    "NFC jamo (utf16 reuse)": {
+     "value": 0.832,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (utf16 reuse)": {
+     "value": 0.195,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed (utf16)": {
+     "value": 0.29,
+     "unit": "ns/B"
+    },
+    "isNormalized e+marks (utf16)": {
+     "value": 0.164,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese (utf16)": {
+     "value": 0.151,
+     "unit": "ns/B"
+    },
+    "NFC mixed codepoints": {
+     "value": 2.889,
+     "unit": "ns/B"
+    },
+    "lower ASCII": {
+     "value": 0.155,
+     "unit": "ns/B"
+    },
+    "case fold ASCII": {
+     "value": 0.16,
+     "unit": "ns/B"
+    },
+    "lower mixed": {
+     "value": 1.335,
+     "unit": "ns/B"
+    },
+    "case fold mixed": {
+     "value": 1.406,
+     "unit": "ns/B"
+    },
+    "full lower ASCII": {
+     "value": 0.205,
+     "unit": "ns/B"
+    },
+    "full upper ASCII": {
+     "value": 0.21,
+     "unit": "ns/B"
+    },
+    "full lower mixed": {
+     "value": 1.419,
+     "unit": "ns/B"
+    },
+    "full upper mixed": {
+     "value": 1.476,
+     "unit": "ns/B"
+    },
+    "full lower German": {
+     "value": 0.781,
+     "unit": "ns/B"
+    },
+    "full upper German": {
+     "value": 0.889,
+     "unit": "ns/B"
+    },
+    "full lower Greek sigma": {
+     "value": 1.677,
+     "unit": "ns/B"
+    },
+    "lower mixed (utf16)": {
+     "value": 0.597,
+     "unit": "ns/B"
+    },
+    "case fold mixed (utf16)": {
+     "value": 0.703,
+     "unit": "ns/B"
+    },
+    "lower ASCII (utf16)": {
+     "value": 0.114,
+     "unit": "ns/B"
+    }
+   },
+   {
+    "General_Category": {
+     "value": 0.357,
+     "unit": "ns/op"
+    },
+    "Alphabetic": {
+     "value": 0.411,
+     "unit": "ns/op"
+    },
+    "Uppercase": {
+     "value": 0.413,
+     "unit": "ns/op"
+    },
+    "Lowercase": {
+     "value": 0.414,
+     "unit": "ns/op"
+    },
+    "Math": {
+     "value": 0.414,
+     "unit": "ns/op"
+    },
+    "Canonical_Combining_Class": {
+     "value": 0.358,
+     "unit": "ns/op"
+    },
+    "NFC_Quick_Check": {
+     "value": 0.414,
+     "unit": "ns/op"
+    },
+    "Script": {
+     "value": 0.357,
+     "unit": "ns/op"
+    },
+    "Bidi_Class": {
+     "value": 0.36,
+     "unit": "ns/op"
+    },
+    "Line_Break": {
+     "value": 0.357,
+     "unit": "ns/op"
+    },
+    "UnicodeSet contains": {
+     "value": 0.453,
+     "unit": "ns/op"
+    },
+    "UnicodeSet contains complement": {
+     "value": 0.452,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver [a]": {
+     "value": 26.11,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver Alphabetic": {
+     "value": 387.215,
+     "unit": "ns/op"
+    },
+    "UnicodeSet difference": {
+     "value": 1563.145,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver Uppercase": {
+     "value": 20200.93,
+     "unit": "ns/op"
+    },
+    "UCA sort key ASCII": {
+     "value": 2.296,
+     "unit": "ns/B"
+    },
+    "UCA sort key mixed": {
+     "value": 5.918,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish root": {
+     "value": 5.269,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish": {
+     "value": 5.659,
+     "unit": "ns/B"
+    },
+    "UCA sort key German phonebook": {
+     "value": 5.885,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese root": {
+     "value": 0.978,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese pinyin": {
+     "value": 1.373,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese stroke": {
+     "value": 1.427,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese zhuyin": {
+     "value": 1.435,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long": {
+     "value": 2.241,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long pinyin": {
+     "value": 2.824,
+     "unit": "ns/B"
+    },
+    "UCA sort key ASCII (cp)": {
+     "value": 1.511,
+     "unit": "ns/B"
+    },
+    "UCA sort key mixed (cp)": {
+     "value": 4.356,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese root (cp)": {
+     "value": 0.613,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese pinyin (cp)": {
+     "value": 0.971,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish (cp)": {
+     "value": 4.485,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish root (cp)": {
+     "value": 4.149,
+     "unit": "ns/B"
+    },
+    "UCA sort key ASCII (reuse)": {
+     "value": 2.131,
+     "unit": "ns/B"
+    },
+    "UCA sort key mixed (reuse)": {
+     "value": 5.509,
+     "unit": "ns/B"
+    },
+    "UCA sort key German phonebook (reuse)": {
+     "value": 5.617,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish (reuse)": {
+     "value": 5.563,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese pinyin (reuse)": {
+     "value": 1.321,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long (reuse)": {
+     "value": 0.797,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long pinyin (reuse)": {
+     "value": 1.293,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese pinyin (utf16)": {
+     "value": 1.463,
+     "unit": "ns/B"
+    },
+    "UCA sort key mixed (utf16)": {
+     "value": 5.399,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish (utf16)": {
+     "value": 5.209,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish (collator)": {
+     "value": 5.611,
+     "unit": "ns/B"
+    },
+    "UCA compare mixed": {
+     "value": 28.316,
+     "unit": "ns/op"
+    },
+    "UCA compare Swedish": {
+     "value": 30.599,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed (alloc)": {
+     "value": 27.454,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed early": {
+     "value": 25.903,
+     "unit": "ns/op"
+    },
+    "UCA compare Chinese long": {
+     "value": 702.271,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed (assume valid)": {
+     "value": 11.025,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed early (assume valid)": {
+     "value": 4.02,
+     "unit": "ns/op"
+    },
+    "UCA compare Chinese long (assume valid)": {
+     "value": 107.502,
+     "unit": "ns/op"
+    },
+    "UCA compare Swedish (assume valid)": {
+     "value": 6.015,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed (utf16)": {
+     "value": 5.013,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed early (utf16)": {
+     "value": 2.759,
+     "unit": "ns/op"
+    },
+    "UCA compare Swedish (utf16)": {
+     "value": 10.022,
+     "unit": "ns/op"
+    },
+    "UCA sort key Chinese pinyin (collator)": {
+     "value": 1.348,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-16LE ASCII (alloc)": {
+     "value": 0.348,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-16LE ASCII": {
+     "value": 0.181,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-16LE Chinese": {
+     "value": 0.127,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-8 ASCII": {
+     "value": 0.135,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-8 Chinese": {
+     "value": 0.122,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-32LE ASCII": {
+     "value": 0.123,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-32LE Chinese": {
+     "value": 0.18,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-8 ASCII": {
+     "value": 0.144,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-8 Chinese": {
+     "value": 0.147,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-32LE ASCII": {
+     "value": 0.181,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-32LE Chinese": {
+     "value": 0.065,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-16LE ASCII": {
+     "value": 0.252,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-16LE Chinese": {
+     "value": 0.094,
+     "unit": "ns/B"
+    },
+    "windows-1252 -> UTF-8 accents": {
+     "value": 0.645,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> windows-1252 accents": {
+     "value": 0.904,
+     "unit": "ns/B"
+    },
+    "IBM866 -> UTF-8 Russian": {
+     "value": 0.568,
+     "unit": "ns/B"
+    },
+    "GBK -> UTF-16LE Chinese": {
+     "value": 0.678,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> GBK Chinese": {
+     "value": 0.465,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> windows-1252 ASCII": {
+     "value": 0.125,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> GBK Chinese": {
+     "value": 0.803,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> Shift_JIS Japanese": {
+     "value": 0.818,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> EUC-KR Korean": {
+     "value": 0.76,
+     "unit": "ns/B"
+    },
+    "GBK -> UTF-8 Chinese": {
+     "value": 1.343,
+     "unit": "ns/B"
+    },
+    "Latin-ASCII ASCII": {
+     "value": 0.38,
+     "unit": "ns/B"
+    },
+    "Latin-ASCII Swedish": {
+     "value": 8.712,
+     "unit": "ns/B"
+    },
+    "Fullwidth-Halfwidth": {
+     "value": 4.101,
+     "unit": "ns/B"
+    },
+    "Georgian-Latin-BGN": {
+     "value": 7.144,
+     "unit": "ns/B"
+    },
+    "Russian-Latin-BGN": {
+     "value": 13.955,
+     "unit": "ns/B"
+    },
+    "Greek-Latin-BGN": {
+     "value": 12.187,
+     "unit": "ns/B"
+    },
+    "Katakana-Latin-BGN": {
+     "value": 16.48,
+     "unit": "ns/B"
+    },
+    "Amharic-Latin-BGN": {
+     "value": 10.115,
+     "unit": "ns/B"
+    },
+    "Ukrainian-Latin-BGN": {
+     "value": 11.849,
+     "unit": "ns/B"
+    },
+    "decimal number": {
+     "value": 70.7,
+     "unit": "ns/op"
+    },
+    "parse decimal": {
+     "value": 39.018,
+     "unit": "ns/op"
+    },
+    "parse decimal de": {
+     "value": 39.437,
+     "unit": "ns/op"
+    },
+    "search word": {
+     "value": 22.936,
+     "unit": "ns/op"
+    },
+    "search missing": {
+     "value": 132.586,
+     "unit": "ns/op"
+    },
+    "search Swedish": {
+     "value": 25.877,
+     "unit": "ns/op"
+    },
+    "search missing Swedish": {
+     "value": 572.362,
+     "unit": "ns/op"
+    },
+    "scientific number": {
+     "value": 87.607,
+     "unit": "ns/op"
+    },
+    "compact number": {
+     "value": 124.405,
+     "unit": "ns/op"
+    },
+    "currency name": {
+     "value": 130.897,
+     "unit": "ns/op"
+    },
+    "currency standard": {
+     "value": 132.645,
+     "unit": "ns/op"
+    },
+    "accounting currency": {
+     "value": 135.956,
+     "unit": "ns/op"
+    },
+    "number skeleton": {
+     "value": 141.406,
+     "unit": "ns/op"
+    },
+    "canonicalize en-US": {
+     "value": 60.691,
+     "unit": "ns/op"
+    },
+    "canonicalize zh-hant-tw": {
+     "value": 71.37,
+     "unit": "ns/op"
+    },
+    "canonicalize sh-RS": {
+     "value": 74.254,
+     "unit": "ns/op"
+    },
+    "canonicalize sr-Latn-RS": {
+     "value": 58.093,
+     "unit": "ns/op"
+    },
+    "Arabic shaping": {
+     "value": 4.16,
+     "unit": "ns/B"
+    },
+    "Arabic shaping (utf16)": {
+     "value": 3.608,
+     "unit": "ns/B"
+    },
+    "spoof bidi skeleton": {
+     "value": 97.328,
+     "unit": "ns/op"
+    },
+    "idna toASCII": {
+     "value": 211.466,
+     "unit": "ns/op"
+    },
+    "idna toUnicode": {
+     "value": 128.763,
+     "unit": "ns/op"
+    },
+    "list format 4 items": {
+     "value": 72.092,
+     "unit": "ns/op"
+    },
+    "relative time": {
+     "value": 100.674,
+     "unit": "ns/op"
+    },
+    "unit format": {
+     "value": 118.179,
+     "unit": "ns/op"
+    },
+    "date full format": {
+     "value": 62.855,
+     "unit": "ns/op"
+    },
+    "detect UTF-8 English": {
+     "value": 47.461,
+     "unit": "ns/B"
+    },
+    "detect GBK Chinese": {
+     "value": 39.241,
+     "unit": "ns/B"
+    },
+    "char name": {
+     "value": 18.554,
+     "unit": "ns/op"
+    },
+    "find by name": {
+     "value": 125.586,
+     "unit": "ns/op"
+    },
+    "title ASCII": {
+     "value": 2.886,
+     "unit": "ns/B"
+    },
+    "title mixed": {
+     "value": 8.493,
+     "unit": "ns/B"
+    },
+    "title German": {
+     "value": 4.272,
+     "unit": "ns/B"
+    },
+    "plural en": {
+     "value": 10.441,
+     "unit": "ns/op"
+    },
+    "plural ru": {
+     "value": 33.392,
+     "unit": "ns/op"
+    },
+    "ordinal en": {
+     "value": 21.056,
+     "unit": "ns/op"
+    },
+    "bidi ASCII": {
+     "value": 165.957,
+     "unit": "ns/op"
+    },
+    "bidi mixed": {
+     "value": 619.706,
+     "unit": "ns/op"
+    },
+    "bidi RTL": {
+     "value": 903.348,
+     "unit": "ns/op"
+    },
+    "literal matches": {
+     "value": 5.801,
+     "unit": "ns/op"
+    },
+    "literal matches miss": {
+     "value": 4.01,
+     "unit": "ns/op"
+    },
+    "class matches miss": {
+     "value": 9.998,
+     "unit": "ns/op"
+    },
+    "literal lookingAt": {
+     "value": 5.446,
+     "unit": "ns/op"
+    },
+    "literal lookingAt miss": {
+     "value": 4.832,
+     "unit": "ns/op"
+    },
+    "compile literal": {
+     "value": 354.695,
+     "unit": "ns/op"
+    },
+    "compile class": {
+     "value": 726.561,
+     "unit": "ns/op"
+    },
+    "compile alternation": {
+     "value": 513.085,
+     "unit": "ns/op"
+    },
+    "compile lookbehind": {
+     "value": 540.408,
+     "unit": "ns/op"
+    },
+    "compile word boundary": {
+     "value": 500.682,
+     "unit": "ns/op"
+    },
+    "compile word class": {
+     "value": 830.702,
+     "unit": "ns/op"
+    },
+    "matcher create": {
+     "value": 101.784,
+     "unit": "ns/op"
+    },
+    "matcher create class": {
+     "value": 121.28,
+     "unit": "ns/op"
+    },
+    "grapheme ASCII": {
+     "value": 0.937,
+     "unit": "ns/B"
+    },
+    "grapheme mixed": {
+     "value": 2.139,
+     "unit": "ns/B"
+    },
+    "word ASCII": {
+     "value": 1.686,
+     "unit": "ns/B"
+    },
+    "word mixed": {
+     "value": 4.059,
+     "unit": "ns/B"
+    },
+    "word Thai dictionary": {
+     "value": 7.965,
+     "unit": "ns/B"
+    },
+    "word CJK dictionary": {
+     "value": 14.512,
+     "unit": "ns/B"
+    },
+    "line break ASCII": {
+     "value": 2.834,
+     "unit": "ns/B"
+    },
+    "line break mixed": {
+     "value": 2.599,
+     "unit": "ns/B"
+    },
+    "line break Chinese": {
+     "value": 2.478,
+     "unit": "ns/B"
+    },
+    "line break e+marks": {
+     "value": 2.767,
+     "unit": "ns/B"
+    },
+    "line break jamo": {
+     "value": 1.765,
+     "unit": "ns/B"
+    },
+    "sentence ASCII": {
+     "value": 1.391,
+     "unit": "ns/B"
+    },
+    "sentence mixed": {
+     "value": 1.595,
+     "unit": "ns/B"
+    },
+    "isNormalized ASCII": {
+     "value": 0.045,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.412,
+     "unit": "ns/B"
+    },
+    "NFC ASCII": {
+     "value": 0.061,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese": {
+     "value": 0.192,
+     "unit": "ns/B"
+    },
+    "NFC Chinese": {
+     "value": 0.216,
+     "unit": "ns/B"
+    },
+    "isNormalized Georgian": {
+     "value": 0.231,
+     "unit": "ns/B"
+    },
+    "NFC Georgian": {
+     "value": 0.242,
+     "unit": "ns/B"
+    },
+    "NFC Georgian (utf16 reuse)": {
+     "value": 0.169,
+     "unit": "ns/B"
+    },
+    "NFC Hebrew (utf16 reuse)": {
+     "value": 0.379,
+     "unit": "ns/B"
+    },
+    "NFC Arabic (utf16 reuse)": {
+     "value": 0.225,
+     "unit": "ns/B"
+    },
+    "NFC Devanagari (utf16 reuse)": {
+     "value": 0.26,
+     "unit": "ns/B"
+    },
+    "NFC Thai (utf16 reuse)": {
+     "value": 0.295,
+     "unit": "ns/B"
+    },
+    "NFC Amharic (utf16 reuse)": {
+     "value": 0.25,
+     "unit": "ns/B"
+    },
+    "NFC Korean": {
+     "value": 0.619,
+     "unit": "ns/B"
+    },
+    "NFC Korean (reuse)": {
+     "value": 0.614,
+     "unit": "ns/B"
+    },
+    "NFC Korean (utf16 reuse)": {
+     "value": 0.402,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.107,
+     "unit": "ns/B"
+    },
+    "NFC mixed (reuse)": {
+     "value": 0.99,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (reuse)": {
+     "value": 0.22,
+     "unit": "ns/B"
+    },
+    "NFC precomposed": {
+     "value": 0.572,
+     "unit": "ns/B"
+    },
+    "NFC e+marks": {
+     "value": 4.607,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (reuse)": {
+     "value": 4.595,
+     "unit": "ns/B"
+    },
+    "NFC Japanese": {
+     "value": 0.336,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (reuse)": {
+     "value": 0.359,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16 reuse)": {
+     "value": 0.417,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.074,
+     "unit": "ns/B"
+    },
+    "NFC jamo (reuse)": {
+     "value": 0.826,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16 reuse)": {
+     "value": 0.892,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16)": {
+     "value": 1.03,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16)": {
+     "value": 0.413,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (utf16 reuse)": {
+     "value": 4.315,
+     "unit": "ns/B"
+    },
+    "NFC jamo (utf16 reuse)": {
+     "value": 0.808,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (utf16 reuse)": {
+     "value": 0.187,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed (utf16)": {
+     "value": 0.29,
+     "unit": "ns/B"
+    },
+    "isNormalized e+marks (utf16)": {
+     "value": 0.167,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese (utf16)": {
+     "value": 0.146,
+     "unit": "ns/B"
+    },
+    "NFC mixed codepoints": {
+     "value": 2.884,
+     "unit": "ns/B"
+    },
+    "lower ASCII": {
+     "value": 0.155,
+     "unit": "ns/B"
+    },
+    "case fold ASCII": {
+     "value": 0.16,
+     "unit": "ns/B"
+    },
+    "lower mixed": {
+     "value": 1.335,
+     "unit": "ns/B"
+    },
+    "case fold mixed": {
+     "value": 1.409,
+     "unit": "ns/B"
+    },
+    "full lower ASCII": {
+     "value": 0.208,
+     "unit": "ns/B"
+    },
+    "full upper ASCII": {
+     "value": 0.214,
+     "unit": "ns/B"
+    },
+    "full lower mixed": {
+     "value": 1.427,
+     "unit": "ns/B"
+    },
+    "full upper mixed": {
+     "value": 1.455,
+     "unit": "ns/B"
+    },
+    "full lower German": {
+     "value": 0.792,
+     "unit": "ns/B"
+    },
+    "full upper German": {
+     "value": 0.873,
+     "unit": "ns/B"
+    },
+    "full lower Greek sigma": {
+     "value": 1.626,
+     "unit": "ns/B"
+    },
+    "lower mixed (utf16)": {
+     "value": 0.597,
+     "unit": "ns/B"
+    },
+    "case fold mixed (utf16)": {
+     "value": 0.704,
+     "unit": "ns/B"
+    },
+    "lower ASCII (utf16)": {
+     "value": 0.116,
+     "unit": "ns/B"
+    }
+   }
+  ]
+ },
+ "icu78": {
+  "rounds": [
+   {
+    "General_Category": {
+     "value": 6.019,
+     "unit": "ns/op"
+    },
+    "Alphabetic": {
+     "value": 6.969,
+     "unit": "ns/op"
+    },
+    "Uppercase": {
+     "value": 8.215,
+     "unit": "ns/op"
+    },
+    "Lowercase": {
+     "value": 8.823,
+     "unit": "ns/op"
+    },
+    "Math": {
+     "value": 6.854,
+     "unit": "ns/op"
+    },
+    "Canonical_Combining_Class": {
+     "value": 8.617,
+     "unit": "ns/op"
+    },
+    "Script": {
+     "value": 7.57,
+     "unit": "ns/op"
+    },
+    "Bidi_Class": {
+     "value": 6.55,
+     "unit": "ns/op"
+    },
+    "Line_Break": {
+     "value": 7.116,
+     "unit": "ns/op"
+    },
+    "UnicodeSet contains": {
+     "value": 17.476,
+     "unit": "ns/op"
+    },
+    "UnicodeSet contains complement": {
+     "value": 17.383,
+     "unit": "ns/op"
+    },
+    "UnicodeSet difference": {
+     "value": 3380.65,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver Alphabetic": {
+     "value": 110091.988,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver [a]": {
+     "value": 73.154,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver Uppercase": {
+     "value": 39889.28,
+     "unit": "ns/op"
+    },
+    "UCA sort key ASCII": {
+     "value": 8.178,
+     "unit": "ns/B"
+    },
+    "UCA sort key mixed": {
+     "value": 6.637,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish root": {
+     "value": 9.169,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish": {
+     "value": 7.246,
+     "unit": "ns/B"
+    },
+    "UCA sort key German phonebook": {
+     "value": 10.017,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese pinyin": {
+     "value": 3.487,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese stroke": {
+     "value": 3.456,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese zhuyin": {
+     "value": 3.462,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long": {
+     "value": 3.769,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long pinyin": {
+     "value": 3.399,
+     "unit": "ns/B"
+    },
+    "UCA compare Chinese long": {
+     "value": 1199.184,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed early": {
+     "value": 9.691,
+     "unit": "ns/op"
+    },
+    "UCA compare Swedish": {
+     "value": 136.099,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed": {
+     "value": 53.155,
+     "unit": "ns/op"
+    },
+    "NFC ascii": {
+     "value": 0.505,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.402,
+     "unit": "ns/B"
+    },
+    "NFC chinese_long": {
+     "value": 0.394,
+     "unit": "ns/B"
+    },
+    "NFC e_marks": {
+     "value": 8.993,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.089,
+     "unit": "ns/B"
+    },
+    "NFC japanese": {
+     "value": 0.379,
+     "unit": "ns/B"
+    },
+    "NFC georgian": {
+     "value": 0.392,
+     "unit": "ns/B"
+    },
+    "NFC thai": {
+     "value": 0.536,
+     "unit": "ns/B"
+    },
+    "NFC hebrew": {
+     "value": 0.661,
+     "unit": "ns/B"
+    },
+    "NFC arabic": {
+     "value": 0.583,
+     "unit": "ns/B"
+    },
+    "NFC devanagari": {
+     "value": 0.528,
+     "unit": "ns/B"
+    },
+    "NFC amharic": {
+     "value": 0.519,
+     "unit": "ns/B"
+    },
+    "NFC korean": {
+     "value": 0.501,
+     "unit": "ns/B"
+    },
+    "isNormalized ascii": {
+     "value": 0.398,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.816,
+     "unit": "ns/B"
+    },
+    "isNormalized chinese": {
+     "value": 0.479,
+     "unit": "ns/B"
+    },
+    "isNormalized georgian": {
+     "value": 0.363,
+     "unit": "ns/B"
+    },
+    "lower ASCII": {
+     "value": 0.911,
+     "unit": "ns/B"
+    },
+    "case fold ASCII": {
+     "value": 0.891,
+     "unit": "ns/B"
+    },
+    "lower mixed": {
+     "value": 0.947,
+     "unit": "ns/B"
+    },
+    "case fold mixed": {
+     "value": 1.031,
+     "unit": "ns/B"
+    },
+    "lower German": {
+     "value": 1.34,
+     "unit": "ns/B"
+    },
+    "upper German": {
+     "value": 1.885,
+     "unit": "ns/B"
+    },
+    "lower Greek sigma": {
+     "value": 2.652,
+     "unit": "ns/B"
+    },
+    "bidi ascii": {
+     "value": 733.432,
+     "unit": "ns/op"
+    },
+    "bidi mixed": {
+     "value": 747.686,
+     "unit": "ns/op"
+    },
+    "search word": {
+     "value": 388.792,
+     "unit": "ns/op"
+    },
+    "search missing": {
+     "value": 3318.853,
+     "unit": "ns/op"
+    },
+    "search Swedish": {
+     "value": 361.767,
+     "unit": "ns/op"
+    },
+    "search missing Swedish": {
+     "value": 8640.543,
+     "unit": "ns/op"
+    },
+    "UTF-8 -> GBK Chinese": {
+     "value": 1.242,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> Shift_JIS Japanese": {
+     "value": 1.1,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> EUC-KR Korean": {
+     "value": 1.258,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-16LE ASCII": {
+     "value": 0.554,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-16LE Chinese": {
+     "value": 0.599,
+     "unit": "ns/B"
+    },
+    "GBK -> UTF-16 Chinese": {
+     "value": 1.509,
+     "unit": "ns/B"
+    },
+    "GBK -> UTF-8 Chinese": {
+     "value": 2.446,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-32LE ASCII": {
+     "value": 3.105,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-32LE Chinese": {
+     "value": 2.162,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-8 ASCII": {
+     "value": 4.369,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-8 Chinese": {
+     "value": 1.907,
+     "unit": "ns/B"
+    },
+    "IBM866 -> UTF-8 Russian": {
+     "value": 1.105,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-8 ASCII": {
+     "value": 0.574,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-8 Chinese": {
+     "value": 0.37,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-32LE ASCII": {
+     "value": 0.525,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-32LE Chinese": {
+     "value": 0.191,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-16LE ASCII": {
+     "value": 0.594,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-16LE Chinese": {
+     "value": 0.267,
+     "unit": "ns/B"
+    },
+    "windows-1252 -> UTF-8 accents": {
+     "value": 1.186,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> windows-1252 accents": {
+     "value": 1.147,
+     "unit": "ns/B"
+    },
+    "GBK -> UTF-16LE Chinese": {
+     "value": 2.314,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> GBK Chinese": {
+     "value": 1.459,
+     "unit": "ns/B"
+    },
+    "detect UTF-8 English": {
+     "value": 245.111,
+     "unit": "ns/B"
+    },
+    "detect GBK Chinese": {
+     "value": 125.318,
+     "unit": "ns/B"
+    },
+    "char name": {
+     "value": 54.699,
+     "unit": "ns/op"
+    },
+    "find by name": {
+     "value": 37212.676,
+     "unit": "ns/op"
+    },
+    "title ASCII": {
+     "value": 10.366,
+     "unit": "ns/B"
+    },
+    "title mixed": {
+     "value": 11.94,
+     "unit": "ns/B"
+    },
+    "title German": {
+     "value": 7.642,
+     "unit": "ns/B"
+    },
+    "plural en": {
+     "value": 45.793,
+     "unit": "ns/op"
+    },
+    "plural ru": {
+     "value": 113.61,
+     "unit": "ns/op"
+    },
+    "ordinal en": {
+     "value": 78.037,
+     "unit": "ns/op"
+    },
+    "Latin-ASCII Swedish": {
+     "value": 182.36,
+     "unit": "ns/B"
+    },
+    "Fullwidth-Halfwidth": {
+     "value": 8.989,
+     "unit": "ns/B"
+    },
+    "Russian-Latin-BGN": {
+     "value": 48.772,
+     "unit": "ns/B"
+    },
+    "Greek-Latin-BGN": {
+     "value": 78.909,
+     "unit": "ns/B"
+    },
+    "Katakana-Latin-BGN": {
+     "value": 45.749,
+     "unit": "ns/B"
+    },
+    "Amharic-Latin-BGN": {
+     "value": 28.396,
+     "unit": "ns/B"
+    },
+    "Ukrainian-Latin-BGN": {
+     "value": 43.943,
+     "unit": "ns/B"
+    },
+    "grapheme ASCII": {
+     "value": 13.071,
+     "unit": "ns/B"
+    },
+    "grapheme mixed": {
+     "value": 7.673,
+     "unit": "ns/B"
+    },
+    "word ASCII": {
+     "value": 6.304,
+     "unit": "ns/B"
+    },
+    "word mixed": {
+     "value": 8.523,
+     "unit": "ns/B"
+    },
+    "word Thai dictionary": {
+     "value": 18.279,
+     "unit": "ns/B"
+    },
+    "word CJK dictionary": {
+     "value": 39.42,
+     "unit": "ns/B"
+    },
+    "line break ASCII": {
+     "value": 4.34,
+     "unit": "ns/B"
+    },
+    "line break mixed": {
+     "value": 3.558,
+     "unit": "ns/B"
+    },
+    "line break chinese": {
+     "value": 4.805,
+     "unit": "ns/B"
+    },
+    "line break e_marks": {
+     "value": 4.1,
+     "unit": "ns/B"
+    },
+    "line break jamo": {
+     "value": 2.629,
+     "unit": "ns/B"
+    },
+    "sentence ASCII": {
+     "value": 3.699,
+     "unit": "ns/B"
+    },
+    "sentence mixed": {
+     "value": 2.779,
+     "unit": "ns/B"
+    },
+    "literal find": {
+     "value": 641.168,
+     "unit": "ns/op"
+    },
+    "class find": {
+     "value": 731.237,
+     "unit": "ns/op"
+    },
+    "case-insensitive find": {
+     "value": 1164.355,
+     "unit": "ns/op"
+    },
+    "required literal miss": {
+     "value": 310415.497,
+     "unit": "ns/op"
+    },
+    "literal alternation find": {
+     "value": 870.68,
+     "unit": "ns/op"
+    },
+    "literal matches": {
+     "value": 22.739,
+     "unit": "ns/op"
+    },
+    "literal matches miss": {
+     "value": 18.144,
+     "unit": "ns/op"
+    },
+    "class matches miss": {
+     "value": 20.2,
+     "unit": "ns/op"
+    },
+    "literal lookingAt": {
+     "value": 22.384,
+     "unit": "ns/op"
+    },
+    "literal lookingAt miss": {
+     "value": 17.455,
+     "unit": "ns/op"
+    },
+    "compile literal": {
+     "value": 1438.996,
+     "unit": "ns/op"
+    },
+    "compile class": {
+     "value": 3276.809,
+     "unit": "ns/op"
+    },
+    "compile alternation": {
+     "value": 1695.896,
+     "unit": "ns/op"
+    },
+    "compile lookbehind": {
+     "value": 1712.262,
+     "unit": "ns/op"
+    },
+    "compile word boundary": {
+     "value": 1590.318,
+     "unit": "ns/op"
+    },
+    "compile word class": {
+     "value": 5046.39,
+     "unit": "ns/op"
+    },
+    "list format 4 items": {
+     "value": 274.365,
+     "unit": "ns/op"
+    },
+    "relative time": {
+     "value": 270.927,
+     "unit": "ns/op"
+    },
+    "date full format": {
+     "value": 1142.939,
+     "unit": "ns/op"
+    },
+    "Arabic shaping": {
+     "value": 4.704,
+     "unit": "ns/B"
+    },
+    "spoof bidi skeleton": {
+     "value": 292.307,
+     "unit": "ns/op"
+    },
+    "idna toASCII": {
+     "value": 333.268,
+     "unit": "ns/op"
+    },
+    "idna toUnicode": {
+     "value": 196.45,
+     "unit": "ns/op"
+    },
+    "decimal number": {
+     "value": 271.727,
+     "unit": "ns/op"
+    },
+    "parse decimal": {
+     "value": 561.684,
+     "unit": "ns/op"
+    },
+    "scientific number": {
+     "value": 321.546,
+     "unit": "ns/op"
+    },
+    "currency standard": {
+     "value": 275.615,
+     "unit": "ns/op"
+    },
+    "accounting currency": {
+     "value": 277.566,
+     "unit": "ns/op"
+    },
+    "currency name": {
+     "value": 370.528,
+     "unit": "ns/op"
+    }
+   },
+   {
+    "General_Category": {
+     "value": 6.025,
+     "unit": "ns/op"
+    },
+    "Alphabetic": {
+     "value": 6.954,
+     "unit": "ns/op"
+    },
+    "Uppercase": {
+     "value": 8.254,
+     "unit": "ns/op"
+    },
+    "Lowercase": {
+     "value": 8.838,
+     "unit": "ns/op"
+    },
+    "Math": {
+     "value": 6.842,
+     "unit": "ns/op"
+    },
+    "Canonical_Combining_Class": {
+     "value": 8.634,
+     "unit": "ns/op"
+    },
+    "Script": {
+     "value": 7.549,
+     "unit": "ns/op"
+    },
+    "Bidi_Class": {
+     "value": 6.538,
+     "unit": "ns/op"
+    },
+    "Line_Break": {
+     "value": 7.097,
+     "unit": "ns/op"
+    },
+    "UnicodeSet contains": {
+     "value": 17.398,
+     "unit": "ns/op"
+    },
+    "UnicodeSet contains complement": {
+     "value": 17.4,
+     "unit": "ns/op"
+    },
+    "UnicodeSet difference": {
+     "value": 3567.32,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver Alphabetic": {
+     "value": 110184.325,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver [a]": {
+     "value": 73.162,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver Uppercase": {
+     "value": 39868.942,
+     "unit": "ns/op"
+    },
+    "UCA sort key ASCII": {
+     "value": 8.314,
+     "unit": "ns/B"
+    },
+    "UCA sort key mixed": {
+     "value": 6.42,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish root": {
+     "value": 9.095,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish": {
+     "value": 7.312,
+     "unit": "ns/B"
+    },
+    "UCA sort key German phonebook": {
+     "value": 9.811,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese pinyin": {
+     "value": 3.499,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese stroke": {
+     "value": 3.457,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese zhuyin": {
+     "value": 3.506,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long": {
+     "value": 3.729,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long pinyin": {
+     "value": 3.385,
+     "unit": "ns/B"
+    },
+    "UCA compare Chinese long": {
+     "value": 1199.895,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed early": {
+     "value": 10.151,
+     "unit": "ns/op"
+    },
+    "UCA compare Swedish": {
+     "value": 135.826,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed": {
+     "value": 51.178,
+     "unit": "ns/op"
+    },
+    "NFC ascii": {
+     "value": 0.505,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.383,
+     "unit": "ns/B"
+    },
+    "NFC chinese_long": {
+     "value": 0.397,
+     "unit": "ns/B"
+    },
+    "NFC e_marks": {
+     "value": 8.925,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.117,
+     "unit": "ns/B"
+    },
+    "NFC japanese": {
+     "value": 0.378,
+     "unit": "ns/B"
+    },
+    "NFC georgian": {
+     "value": 0.398,
+     "unit": "ns/B"
+    },
+    "NFC thai": {
+     "value": 0.538,
+     "unit": "ns/B"
+    },
+    "NFC hebrew": {
+     "value": 0.661,
+     "unit": "ns/B"
+    },
+    "NFC arabic": {
+     "value": 0.558,
+     "unit": "ns/B"
+    },
+    "NFC devanagari": {
+     "value": 0.532,
+     "unit": "ns/B"
+    },
+    "NFC amharic": {
+     "value": 0.528,
+     "unit": "ns/B"
+    },
+    "NFC korean": {
+     "value": 0.516,
+     "unit": "ns/B"
+    },
+    "isNormalized ascii": {
+     "value": 0.398,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.834,
+     "unit": "ns/B"
+    },
+    "isNormalized chinese": {
+     "value": 0.472,
+     "unit": "ns/B"
+    },
+    "isNormalized georgian": {
+     "value": 0.349,
+     "unit": "ns/B"
+    },
+    "lower ASCII": {
+     "value": 0.901,
+     "unit": "ns/B"
+    },
+    "case fold ASCII": {
+     "value": 0.9,
+     "unit": "ns/B"
+    },
+    "lower mixed": {
+     "value": 0.968,
+     "unit": "ns/B"
+    },
+    "case fold mixed": {
+     "value": 1.052,
+     "unit": "ns/B"
+    },
+    "lower German": {
+     "value": 1.375,
+     "unit": "ns/B"
+    },
+    "upper German": {
+     "value": 1.87,
+     "unit": "ns/B"
+    },
+    "lower Greek sigma": {
+     "value": 2.593,
+     "unit": "ns/B"
+    },
+    "bidi ascii": {
+     "value": 735.611,
+     "unit": "ns/op"
+    },
+    "bidi mixed": {
+     "value": 755.96,
+     "unit": "ns/op"
+    },
+    "search word": {
+     "value": 391.666,
+     "unit": "ns/op"
+    },
+    "search missing": {
+     "value": 3301.981,
+     "unit": "ns/op"
+    },
+    "search Swedish": {
+     "value": 376.557,
+     "unit": "ns/op"
+    },
+    "search missing Swedish": {
+     "value": 8618.406,
+     "unit": "ns/op"
+    },
+    "UTF-8 -> GBK Chinese": {
+     "value": 1.222,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> Shift_JIS Japanese": {
+     "value": 1.078,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> EUC-KR Korean": {
+     "value": 1.24,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-16LE ASCII": {
+     "value": 0.555,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-16LE Chinese": {
+     "value": 0.609,
+     "unit": "ns/B"
+    },
+    "GBK -> UTF-16 Chinese": {
+     "value": 1.498,
+     "unit": "ns/B"
+    },
+    "GBK -> UTF-8 Chinese": {
+     "value": 2.439,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-32LE ASCII": {
+     "value": 3.082,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-32LE Chinese": {
+     "value": 2.138,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-8 ASCII": {
+     "value": 4.338,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-8 Chinese": {
+     "value": 1.883,
+     "unit": "ns/B"
+    },
+    "IBM866 -> UTF-8 Russian": {
+     "value": 1.092,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-8 ASCII": {
+     "value": 0.575,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-8 Chinese": {
+     "value": 0.371,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-32LE ASCII": {
+     "value": 0.525,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-32LE Chinese": {
+     "value": 0.179,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-16LE ASCII": {
+     "value": 0.589,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-16LE Chinese": {
+     "value": 0.294,
+     "unit": "ns/B"
+    },
+    "windows-1252 -> UTF-8 accents": {
+     "value": 1.17,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> windows-1252 accents": {
+     "value": 1.135,
+     "unit": "ns/B"
+    },
+    "GBK -> UTF-16LE Chinese": {
+     "value": 2.308,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> GBK Chinese": {
+     "value": 1.453,
+     "unit": "ns/B"
+    },
+    "detect UTF-8 English": {
+     "value": 246.208,
+     "unit": "ns/B"
+    },
+    "detect GBK Chinese": {
+     "value": 125.876,
+     "unit": "ns/B"
+    },
+    "char name": {
+     "value": 55.424,
+     "unit": "ns/op"
+    },
+    "find by name": {
+     "value": 37330.905,
+     "unit": "ns/op"
+    },
+    "title ASCII": {
+     "value": 10.37,
+     "unit": "ns/B"
+    },
+    "title mixed": {
+     "value": 11.964,
+     "unit": "ns/B"
+    },
+    "title German": {
+     "value": 7.648,
+     "unit": "ns/B"
+    },
+    "plural en": {
+     "value": 43.618,
+     "unit": "ns/op"
+    },
+    "plural ru": {
+     "value": 113.843,
+     "unit": "ns/op"
+    },
+    "ordinal en": {
+     "value": 77.538,
+     "unit": "ns/op"
+    },
+    "Latin-ASCII Swedish": {
+     "value": 182.965,
+     "unit": "ns/B"
+    },
+    "Fullwidth-Halfwidth": {
+     "value": 9.08,
+     "unit": "ns/B"
+    },
+    "Russian-Latin-BGN": {
+     "value": 48.714,
+     "unit": "ns/B"
+    },
+    "Greek-Latin-BGN": {
+     "value": 79.045,
+     "unit": "ns/B"
+    },
+    "Katakana-Latin-BGN": {
+     "value": 45.994,
+     "unit": "ns/B"
+    },
+    "Amharic-Latin-BGN": {
+     "value": 28.596,
+     "unit": "ns/B"
+    },
+    "Ukrainian-Latin-BGN": {
+     "value": 44.198,
+     "unit": "ns/B"
+    },
+    "grapheme ASCII": {
+     "value": 13.235,
+     "unit": "ns/B"
+    },
+    "grapheme mixed": {
+     "value": 7.784,
+     "unit": "ns/B"
+    },
+    "word ASCII": {
+     "value": 6.294,
+     "unit": "ns/B"
+    },
+    "word mixed": {
+     "value": 8.555,
+     "unit": "ns/B"
+    },
+    "word Thai dictionary": {
+     "value": 18.299,
+     "unit": "ns/B"
+    },
+    "word CJK dictionary": {
+     "value": 39.534,
+     "unit": "ns/B"
+    },
+    "line break ASCII": {
+     "value": 4.409,
+     "unit": "ns/B"
+    },
+    "line break mixed": {
+     "value": 3.615,
+     "unit": "ns/B"
+    },
+    "line break chinese": {
+     "value": 4.83,
+     "unit": "ns/B"
+    },
+    "line break e_marks": {
+     "value": 4.145,
+     "unit": "ns/B"
+    },
+    "line break jamo": {
+     "value": 2.617,
+     "unit": "ns/B"
+    },
+    "sentence ASCII": {
+     "value": 3.694,
+     "unit": "ns/B"
+    },
+    "sentence mixed": {
+     "value": 2.811,
+     "unit": "ns/B"
+    },
+    "literal find": {
+     "value": 644.605,
+     "unit": "ns/op"
+    },
+    "class find": {
+     "value": 724.6,
+     "unit": "ns/op"
+    },
+    "case-insensitive find": {
+     "value": 1150.842,
+     "unit": "ns/op"
+    },
+    "required literal miss": {
+     "value": 322199.958,
+     "unit": "ns/op"
+    },
+    "literal alternation find": {
+     "value": 861.398,
+     "unit": "ns/op"
+    },
+    "literal matches": {
+     "value": 22.199,
+     "unit": "ns/op"
+    },
+    "literal matches miss": {
+     "value": 18.034,
+     "unit": "ns/op"
+    },
+    "class matches miss": {
+     "value": 20.128,
+     "unit": "ns/op"
+    },
+    "literal lookingAt": {
+     "value": 21.903,
+     "unit": "ns/op"
+    },
+    "literal lookingAt miss": {
+     "value": 17.459,
+     "unit": "ns/op"
+    },
+    "compile literal": {
+     "value": 1435.347,
+     "unit": "ns/op"
+    },
+    "compile class": {
+     "value": 3276.99,
+     "unit": "ns/op"
+    },
+    "compile alternation": {
+     "value": 1698.713,
+     "unit": "ns/op"
+    },
+    "compile lookbehind": {
+     "value": 1702.923,
+     "unit": "ns/op"
+    },
+    "compile word boundary": {
+     "value": 1600.449,
+     "unit": "ns/op"
+    },
+    "compile word class": {
+     "value": 5046.78,
+     "unit": "ns/op"
+    },
+    "list format 4 items": {
+     "value": 268.535,
+     "unit": "ns/op"
+    },
+    "relative time": {
+     "value": 265.105,
+     "unit": "ns/op"
+    },
+    "date full format": {
+     "value": 1139.491,
+     "unit": "ns/op"
+    },
+    "Arabic shaping": {
+     "value": 4.832,
+     "unit": "ns/B"
+    },
+    "spoof bidi skeleton": {
+     "value": 295.34,
+     "unit": "ns/op"
+    },
+    "idna toASCII": {
+     "value": 334.468,
+     "unit": "ns/op"
+    },
+    "idna toUnicode": {
+     "value": 193.049,
+     "unit": "ns/op"
+    },
+    "decimal number": {
+     "value": 270.524,
+     "unit": "ns/op"
+    },
+    "parse decimal": {
+     "value": 561.789,
+     "unit": "ns/op"
+    },
+    "scientific number": {
+     "value": 325.305,
+     "unit": "ns/op"
+    },
+    "currency standard": {
+     "value": 271.553,
+     "unit": "ns/op"
+    },
+    "accounting currency": {
+     "value": 271.412,
+     "unit": "ns/op"
+    },
+    "currency name": {
+     "value": 367.59,
+     "unit": "ns/op"
+    }
+   },
+   {
+    "General_Category": {
+     "value": 6.038,
+     "unit": "ns/op"
+    },
+    "Alphabetic": {
+     "value": 6.969,
+     "unit": "ns/op"
+    },
+    "Uppercase": {
+     "value": 8.264,
+     "unit": "ns/op"
+    },
+    "Lowercase": {
+     "value": 8.877,
+     "unit": "ns/op"
+    },
+    "Math": {
+     "value": 6.857,
+     "unit": "ns/op"
+    },
+    "Canonical_Combining_Class": {
+     "value": 8.66,
+     "unit": "ns/op"
+    },
+    "Script": {
+     "value": 7.537,
+     "unit": "ns/op"
+    },
+    "Bidi_Class": {
+     "value": 6.559,
+     "unit": "ns/op"
+    },
+    "Line_Break": {
+     "value": 7.12,
+     "unit": "ns/op"
+    },
+    "UnicodeSet contains": {
+     "value": 17.482,
+     "unit": "ns/op"
+    },
+    "UnicodeSet contains complement": {
+     "value": 17.445,
+     "unit": "ns/op"
+    },
+    "UnicodeSet difference": {
+     "value": 3520.205,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver Alphabetic": {
+     "value": 109916.49,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver [a]": {
+     "value": 78.798,
+     "unit": "ns/op"
+    },
+    "UnicodeSet closeOver Uppercase": {
+     "value": 39679.385,
+     "unit": "ns/op"
+    },
+    "UCA sort key ASCII": {
+     "value": 8.323,
+     "unit": "ns/B"
+    },
+    "UCA sort key mixed": {
+     "value": 6.631,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish root": {
+     "value": 9.187,
+     "unit": "ns/B"
+    },
+    "UCA sort key Swedish": {
+     "value": 7.32,
+     "unit": "ns/B"
+    },
+    "UCA sort key German phonebook": {
+     "value": 10.002,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese pinyin": {
+     "value": 3.495,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese stroke": {
+     "value": 3.45,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese zhuyin": {
+     "value": 3.486,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long": {
+     "value": 3.762,
+     "unit": "ns/B"
+    },
+    "UCA sort key Chinese long pinyin": {
+     "value": 3.487,
+     "unit": "ns/B"
+    },
+    "UCA compare Chinese long": {
+     "value": 1207.73,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed early": {
+     "value": 9.29,
+     "unit": "ns/op"
+    },
+    "UCA compare Swedish": {
+     "value": 136.094,
+     "unit": "ns/op"
+    },
+    "UCA compare mixed": {
+     "value": 50.955,
+     "unit": "ns/op"
+    },
+    "NFC ascii": {
+     "value": 0.494,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.373,
+     "unit": "ns/B"
+    },
+    "NFC chinese_long": {
+     "value": 0.392,
+     "unit": "ns/B"
+    },
+    "NFC e_marks": {
+     "value": 9.008,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.102,
+     "unit": "ns/B"
+    },
+    "NFC japanese": {
+     "value": 0.375,
+     "unit": "ns/B"
+    },
+    "NFC georgian": {
+     "value": 0.404,
+     "unit": "ns/B"
+    },
+    "NFC thai": {
+     "value": 0.526,
+     "unit": "ns/B"
+    },
+    "NFC hebrew": {
+     "value": 0.623,
+     "unit": "ns/B"
+    },
+    "NFC arabic": {
+     "value": 0.57,
+     "unit": "ns/B"
+    },
+    "NFC devanagari": {
+     "value": 0.517,
+     "unit": "ns/B"
+    },
+    "NFC amharic": {
+     "value": 0.529,
+     "unit": "ns/B"
+    },
+    "NFC korean": {
+     "value": 0.509,
+     "unit": "ns/B"
+    },
+    "isNormalized ascii": {
+     "value": 0.413,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.818,
+     "unit": "ns/B"
+    },
+    "isNormalized chinese": {
+     "value": 0.466,
+     "unit": "ns/B"
+    },
+    "isNormalized georgian": {
+     "value": 0.364,
+     "unit": "ns/B"
+    },
+    "lower ASCII": {
+     "value": 0.904,
+     "unit": "ns/B"
+    },
+    "case fold ASCII": {
+     "value": 0.892,
+     "unit": "ns/B"
+    },
+    "lower mixed": {
+     "value": 0.969,
+     "unit": "ns/B"
+    },
+    "case fold mixed": {
+     "value": 1.049,
+     "unit": "ns/B"
+    },
+    "lower German": {
+     "value": 1.341,
+     "unit": "ns/B"
+    },
+    "upper German": {
+     "value": 1.886,
+     "unit": "ns/B"
+    },
+    "lower Greek sigma": {
+     "value": 2.621,
+     "unit": "ns/B"
+    },
+    "bidi ascii": {
+     "value": 704.489,
+     "unit": "ns/op"
+    },
+    "bidi mixed": {
+     "value": 737.018,
+     "unit": "ns/op"
+    },
+    "search word": {
+     "value": 389.669,
+     "unit": "ns/op"
+    },
+    "search missing": {
+     "value": 3331.329,
+     "unit": "ns/op"
+    },
+    "search Swedish": {
+     "value": 367.148,
+     "unit": "ns/op"
+    },
+    "search missing Swedish": {
+     "value": 8623.692,
+     "unit": "ns/op"
+    },
+    "UTF-8 -> GBK Chinese": {
+     "value": 1.248,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> Shift_JIS Japanese": {
+     "value": 1.097,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> EUC-KR Korean": {
+     "value": 1.261,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-16LE ASCII": {
+     "value": 0.553,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-16LE Chinese": {
+     "value": 0.599,
+     "unit": "ns/B"
+    },
+    "GBK -> UTF-16 Chinese": {
+     "value": 1.502,
+     "unit": "ns/B"
+    },
+    "GBK -> UTF-8 Chinese": {
+     "value": 2.469,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-32LE ASCII": {
+     "value": 3.096,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> UTF-32LE Chinese": {
+     "value": 2.141,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-8 ASCII": {
+     "value": 4.373,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-8 Chinese": {
+     "value": 1.902,
+     "unit": "ns/B"
+    },
+    "IBM866 -> UTF-8 Russian": {
+     "value": 1.132,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-8 ASCII": {
+     "value": 0.537,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-8 Chinese": {
+     "value": 0.37,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-32LE ASCII": {
+     "value": 0.525,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> UTF-32LE Chinese": {
+     "value": 0.191,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-16LE ASCII": {
+     "value": 0.589,
+     "unit": "ns/B"
+    },
+    "UTF-32LE -> UTF-16LE Chinese": {
+     "value": 0.284,
+     "unit": "ns/B"
+    },
+    "windows-1252 -> UTF-8 accents": {
+     "value": 1.208,
+     "unit": "ns/B"
+    },
+    "UTF-8 -> windows-1252 accents": {
+     "value": 1.154,
+     "unit": "ns/B"
+    },
+    "GBK -> UTF-16LE Chinese": {
+     "value": 2.401,
+     "unit": "ns/B"
+    },
+    "UTF-16LE -> GBK Chinese": {
+     "value": 1.47,
+     "unit": "ns/B"
+    },
+    "detect UTF-8 English": {
+     "value": 250.379,
+     "unit": "ns/B"
+    },
+    "detect GBK Chinese": {
+     "value": 126.008,
+     "unit": "ns/B"
+    },
+    "char name": {
+     "value": 55.871,
+     "unit": "ns/op"
+    },
+    "find by name": {
+     "value": 37394.699,
+     "unit": "ns/op"
+    },
+    "title ASCII": {
+     "value": 10.325,
+     "unit": "ns/B"
+    },
+    "title mixed": {
+     "value": 11.911,
+     "unit": "ns/B"
+    },
+    "title German": {
+     "value": 7.63,
+     "unit": "ns/B"
+    },
+    "plural en": {
+     "value": 44.417,
+     "unit": "ns/op"
+    },
+    "plural ru": {
+     "value": 113.585,
+     "unit": "ns/op"
+    },
+    "ordinal en": {
+     "value": 79.642,
+     "unit": "ns/op"
+    },
+    "Latin-ASCII Swedish": {
+     "value": 184.053,
+     "unit": "ns/B"
+    },
+    "Fullwidth-Halfwidth": {
+     "value": 8.885,
+     "unit": "ns/B"
+    },
+    "Russian-Latin-BGN": {
+     "value": 48.395,
+     "unit": "ns/B"
+    },
+    "Greek-Latin-BGN": {
+     "value": 78.641,
+     "unit": "ns/B"
+    },
+    "Katakana-Latin-BGN": {
+     "value": 45.779,
+     "unit": "ns/B"
+    },
+    "Amharic-Latin-BGN": {
+     "value": 28.28,
+     "unit": "ns/B"
+    },
+    "Ukrainian-Latin-BGN": {
+     "value": 43.883,
+     "unit": "ns/B"
+    },
+    "grapheme ASCII": {
+     "value": 13.189,
+     "unit": "ns/B"
+    },
+    "grapheme mixed": {
+     "value": 7.682,
+     "unit": "ns/B"
+    },
+    "word ASCII": {
+     "value": 6.281,
+     "unit": "ns/B"
+    },
+    "word mixed": {
+     "value": 8.521,
+     "unit": "ns/B"
+    },
+    "word Thai dictionary": {
+     "value": 18.255,
+     "unit": "ns/B"
+    },
+    "word CJK dictionary": {
+     "value": 39.223,
+     "unit": "ns/B"
+    },
+    "line break ASCII": {
+     "value": 4.339,
+     "unit": "ns/B"
+    },
+    "line break mixed": {
+     "value": 3.571,
+     "unit": "ns/B"
+    },
+    "line break chinese": {
+     "value": 4.808,
+     "unit": "ns/B"
+    },
+    "line break e_marks": {
+     "value": 4.051,
+     "unit": "ns/B"
+    },
+    "line break jamo": {
+     "value": 2.594,
+     "unit": "ns/B"
+    },
+    "sentence ASCII": {
+     "value": 3.677,
+     "unit": "ns/B"
+    },
+    "sentence mixed": {
+     "value": 2.792,
+     "unit": "ns/B"
+    },
+    "literal find": {
+     "value": 719.562,
+     "unit": "ns/op"
+    },
+    "class find": {
+     "value": 733.195,
+     "unit": "ns/op"
+    },
+    "case-insensitive find": {
+     "value": 1180.095,
+     "unit": "ns/op"
+    },
+    "required literal miss": {
+     "value": 329127.33,
+     "unit": "ns/op"
+    },
+    "literal alternation find": {
+     "value": 860.535,
+     "unit": "ns/op"
+    },
+    "literal matches": {
+     "value": 22.266,
+     "unit": "ns/op"
+    },
+    "literal matches miss": {
+     "value": 18.201,
+     "unit": "ns/op"
+    },
+    "class matches miss": {
+     "value": 19.966,
+     "unit": "ns/op"
+    },
+    "literal lookingAt": {
+     "value": 21.78,
+     "unit": "ns/op"
+    },
+    "literal lookingAt miss": {
+     "value": 17.297,
+     "unit": "ns/op"
+    },
+    "compile literal": {
+     "value": 1433.129,
+     "unit": "ns/op"
+    },
+    "compile class": {
+     "value": 3253.421,
+     "unit": "ns/op"
+    },
+    "compile alternation": {
+     "value": 1689.441,
+     "unit": "ns/op"
+    },
+    "compile lookbehind": {
+     "value": 1701.632,
+     "unit": "ns/op"
+    },
+    "compile word boundary": {
+     "value": 1586.018,
+     "unit": "ns/op"
+    },
+    "compile word class": {
+     "value": 5043.554,
+     "unit": "ns/op"
+    },
+    "list format 4 items": {
+     "value": 265.107,
+     "unit": "ns/op"
+    },
+    "relative time": {
+     "value": 264.728,
+     "unit": "ns/op"
+    },
+    "date full format": {
+     "value": 1142.194,
+     "unit": "ns/op"
+    },
+    "Arabic shaping": {
+     "value": 4.728,
+     "unit": "ns/B"
+    },
+    "spoof bidi skeleton": {
+     "value": 290.572,
+     "unit": "ns/op"
+    },
+    "idna toASCII": {
+     "value": 332.886,
+     "unit": "ns/op"
+    },
+    "idna toUnicode": {
+     "value": 191.859,
+     "unit": "ns/op"
+    },
+    "decimal number": {
+     "value": 266.605,
+     "unit": "ns/op"
+    },
+    "parse decimal": {
+     "value": 550.108,
+     "unit": "ns/op"
+    },
+    "scientific number": {
+     "value": 322.582,
+     "unit": "ns/op"
+    },
+    "currency standard": {
+     "value": 270.562,
+     "unit": "ns/op"
+    },
+    "accounting currency": {
+     "value": 271.858,
+     "unit": "ns/op"
+    },
+    "currency name": {
+     "value": 368.0,
+     "unit": "ns/op"
+    }
+   }
+  ]
+ },
+ "harness_sha256": {
+  "bench/bench.zig": "5a3815ef9c0f621784c9b17a15a4b813253c54350d874ae1fad4e98580a4b080",
+  "bench/icu_bench.cpp": "6baac05f27da64bffaee5c26d1d65f0493ed806a0556ed4eb88b68a092624969"
+ },
+ "output_sha256": {
+  "icuz-1.txt": "8b5c444f184c0b2054ef3f04b31bec065da776c558624525a4795172e067f685",
+  "icuz-2.txt": "7f351144698e465cfcd7e109edfbbe2c4cbcf006636f3ab61d859fc4cca21c0b",
+  "icuz-3.txt": "2dbf6364f9841d5db93187a2c6e23675ccfcd7cad48df0c69d6e9b5621566cb4",
+  "icu78-1.txt": "fe42e70410867f0802e7519089e73ac2a07491cf96a062a29890486856df3711",
+  "icu78-2.txt": "034e47b2e0e719b095951b64547424aa987d85b5fd6eea0603a1b58df358783a",
+  "icu78-3.txt": "58eb7320da186e32630810fa3770ba60978bf0c74a6cf913589e6370996c2aeb"
+ },
+ "note": "Three alternating rounds at the jamo run composer; each table value is the minimum across rounds for the same row name and unit. Both harnesses generate identical inputs. Run on a loaded host (load average ~8); rows within ten percent are treated as parity."
+}
