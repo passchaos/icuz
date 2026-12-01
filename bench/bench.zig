@@ -2582,6 +2582,21 @@ pub fn main() !void {
         chinese_runtime,
         allocator,
     );
+    benchNormalizationUtf16Into(
+        "NFC ASCII (utf16 reuse)",
+        ascii_runtime,
+        allocator,
+    );
+    benchNormalizationUtf16Check(
+        "isNormalized ASCII (utf16)",
+        ascii_runtime,
+        allocator,
+    );
+    benchNormalizationUtf16Check(
+        "isNormalized Georgian (utf16)",
+        georgian_runtime,
+        allocator,
+    );
     {
         var decoded: [256]u21 = undefined;
         var count: usize = 0;
