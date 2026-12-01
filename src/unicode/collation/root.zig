@@ -4233,6 +4233,15 @@ fn normalizeNfdLatinInto(
     buffer: []u21,
     codepoints: []const u21,
 ) ?[]const u21 {
+    // Four-byte slot views let short ASCII runs copy as one vector window.
+    const src_slots: []const u32 = std.mem.bytesAsSlice(
+        u32,
+        std.mem.sliceAsBytes(codepoints),
+    );
+    const dst_slots: []u32 = std.mem.bytesAsSlice(
+        u32,
+        std.mem.sliceAsBytes(buffer),
+    );
     var length: usize = 0;
     var segment: [64]u21 = undefined;
     var segment_len: usize = 0;
@@ -4271,7 +4280,16 @@ fn normalizeNfdLatinInto(
                 pending = null;
             }
             if (length + run > buffer.len) return null;
-            @memcpy(buffer[length..][0..run], codepoints[index..][0..run]);
+            // Short prose runs copy as one 32-byte window; the excess slots
+            // are overwritten by the next write or ignored past the length.
+            if (run < 8 and length + 8 <= buffer.len and
+                index + 8 <= codepoints.len)
+            {
+                const chunk: @Vector(8, u32) = src_slots[index..][0..8].*;
+                dst_slots[length..][0..8].* = chunk;
+            } else {
+                @memcpy(buffer[length..][0..run], codepoints[index..][0..run]);
+            }
             length += run;
             index += run;
             continue;
