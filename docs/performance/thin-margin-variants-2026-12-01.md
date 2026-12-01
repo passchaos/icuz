@@ -325,3 +325,28 @@ percent), so the conversion loop itself was the target.
   E3..E9 as always above U+0800 and outside the surrogate range saved a
   few compares but measured parity on Shift_JIS in the full suite and
   regressed the GBK row by five percent.
+
+## Seventh pass: tailored Latin prose copy
+
+After the full re-profile, UCA sort key Swedish (reuse) at 1.38x was the
+thinnest listed collation row. The profile put the NFD normalizer at
+about a quarter of the row, with a third of that inside `memcpy` calls
+for the one- to six-scalar ASCII runs between accented letters.
+
+### Kept
+
+- **Vector-window NFD prose copy.** Short ASCII runs now copy as one
+  32-byte window through four-byte slot views instead of a `memcpy`
+  call; the excess slots are overwritten by the next write or sit past
+  the final length. Full-suite minima: Swedish 5.56 -> 4.88 ns/B
+  (-12%), Swedish (reuse) 5.50 -> 4.79 (-13%), German phonebook 6.30 ->
+  5.32 (-16%), Swedish (utf16) 4.64 -> 4.09 (-12%), mixed (utf16)
+  unchanged. The root Latin rows give back about five percent (their
+  inlined normalizer shifted) but keep a 1.9x ICU margin.
+
+### Rejected
+
+- **Out-of-line NFD normalizer.** Marking `normalizeNfdLatinInto`
+  `noinline` to stabilize the root rows left the root rows level and
+  gave back two to five percent on the tailored rows, so the normalizer
+  stays inline for the root path.
