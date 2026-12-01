@@ -207,6 +207,11 @@ changes on the full suite (`zig build bench-build`).
   call for eight bytes. Two stores per accented letter cut UCA sort
   key Swedish (reuse) by 5% and German phonebook by 3% in the full
   suite.
+- **ASCII fast path in the shaping decode.** The UTF-16 shaping decode
+  sent ASCII units (word spaces) through the general decoder and the
+  presentation-form check. Appending them directly cut the focused
+  UTF-16-into row by 3-4% and the allocating UTF-16 row by 5%; the
+  UTF-8 shaping row is unaffected.
 
 Full-suite alternating A/B, base `228d086` against the final tree, min
 of three rounds (ns/B):

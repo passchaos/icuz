@@ -22,9 +22,10 @@ kept and rejected.
   values (mixed 6.586 vs 6.521, Swedish 7.231 vs 7.213, shaping 4.758
   vs 4.734 ns/B), so the ratios use the same-session ICU minima. Host
   load averaged four to seven during the pass.
-- The shaping row is unchanged by this pass and remains the noisiest;
-  its focused harness spread 3.2-3.9 ns/B while the ICU row stayed near
-  4.8, so the fair-profile 1.44x range still applies.
+- The shaping row only gains an ASCII fast path in the UTF-16 decode
+  (3-5% on the focused rows) and remains the noisiest; its focused
+  harness spread 3.0-3.9 ns/B while the ICU row stayed near 4.8, so the
+  fair-profile 1.44x range still applies.
 
 ## Results
 
@@ -40,7 +41,7 @@ Same-contract rows, ns/B, minimum of three rounds.
 | UCA sort key mixed (utf16) | 4.272 | 3.802 | 6.586 | 1.73x |
 | UCA sort key Swedish (utf16) | 5.061 | 4.416 | 7.231 | 1.64x |
 | UCA sort key Chinese pinyin | 1.305 | 1.346 | 3.458 | 2.57x |
-| Arabic shaping (utf16 into) | 3.510 | 3.510 | 4.758 | 1.36-1.44x |
+| Arabic shaping (utf16 into) | 3.638 | 3.341 | 4.758 | 1.36-1.44x |
 
 The mixed UTF-16 row moved from 1.40x to 1.73x, the mixed reuse row
 from 1.33x to 1.55x, and the Swedish UTF-16 row from 1.40x to 1.64x.
@@ -65,6 +66,8 @@ variants stayed level; its margin remains above 2.5x.
   `sortKeyCodepointsResolved`.
 - `normalizeNfdLatinInto` writes one- and two-scalar decompositions
   with stores instead of a memcpy call.
+- The shaping UTF-16 decode appends ASCII units (word spaces) directly
+  instead of routing them through the general decoder.
 
 Conformance: Debug 545/547 (2 environment skips) and ReleaseSafe
 546/546.

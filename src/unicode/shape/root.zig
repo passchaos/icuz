@@ -359,9 +359,14 @@ fn decodeSource(
         .utf16 => {
             while (cursor < text.len) {
                 const unit = text[cursor];
-                // The Arabic block is BMP, never a surrogate, and holds no
-                // presentation forms, so the general decoder and the
+                // ASCII and the Arabic block are BMP, never surrogates, and
+                // hold no presentation forms, so the general decoder and the
                 // presentation check can both be skipped.
+                if (unit < 0x80) {
+                    source.appendAssumeCapacity(unit);
+                    cursor += 1;
+                    continue;
+                }
                 if (unit >= 0x0600 and unit <= 0x06ff) {
                     source.appendAssumeCapacity(unit);
                     cursor += 1;
