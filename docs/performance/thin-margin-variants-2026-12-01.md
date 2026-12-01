@@ -157,3 +157,11 @@ larger algorithmic change exists.
   and the runtime deferral condition cost more than the pass, and a
   prototype that merely skipped the compaction without skipping the
   sentinels showed only a noisy 2-5%.
+- **Shuffle-based low-byte store in the UTF-16 ASCII copier.** Selecting
+  the low byte of each unit with a shuffle instead of a truncating pack
+  measured 0.2-0.7% on the sparse rows and 0.7% on ASCII-4096, inside
+  the noise band; the compiler already emits the same store shape.
+- **Static aligned caller buffer in the shaping benchmark.** Replacing
+  the heap-backed caller buffer with a 64-byte-aligned static buffer did
+  not reduce the 3.1-3.8 ns/B spread of the UTF-16 shaping rows, so the
+  remaining variance is environmental rather than heap placement.
