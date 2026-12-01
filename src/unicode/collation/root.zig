@@ -2979,7 +2979,16 @@ fn appendRootLevelsFused(
     };
 }
 
-fn appendRootLevelsFusedStrength(
+/// Emit root levels while the elements are produced, without an element
+/// buffer. Short sort keys use this instead of materializing collation
+/// elements and scanning them once per level. A level that outgrows its
+/// stack array falls back to the buffered path.
+///
+/// The strength-specialized body stays out of line: inlining it into
+/// `sortKeyCodepointsResolved` shifted the tailored Latin and Chinese
+/// cached-run loops enough to swing those rows by more than ten percent,
+/// while the call costs one branch per key.
+noinline fn appendRootLevelsFusedStrength(
     allocator: std.mem.Allocator,
     output: *std.ArrayList(u32),
     codepoints: []const u21,
