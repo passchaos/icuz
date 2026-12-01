@@ -1,5 +1,10 @@
 # Latest-release ICU 78.3 suite validation, 2026-11-27
 
+> Contract note: ICU's `unorm2` rows take UTF-16 input. The fair icuz
+> counterparts are the UTF-16 normalization APIs; the normalization rows
+> below that use the UTF-8 convenience API are superseded by the
+> [fair-contract re-profile](icu78-suite-fair-contract-2026-12-01.md).
+
 This profile re-runs the fair-comparison microbenchmarks at commit
 `a6d9733` against the newest ICU release available on the machine,
 ICU 78.3, instead of the ICU 74.2 snapshot kept in
