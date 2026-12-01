@@ -2000,6 +2000,123 @@ pub fn normalizeCodepointsInto(
     form: Form,
     output: *std.ArrayList(u21),
 ) error{OutOfMemory}!void {
+    if (form == .nfd or form == .nfkd) {
+        const before = output.items.len;
+        if (try normalizeCodepointsDecomposedTryInto(
+            allocator,
+            codepoints,
+            form == .nfkd,
+            output,
+        )) {
+            return;
+        }
+        output.shrinkRetainingCapacity(before);
+    }
+    try normalizeCodepointsEngineInto(
+        allocator,
+        codepoints,
+        form,
+        output,
+    );
+}
+
+/// Stable insertion sort of a short mark sequence by combining class, then
+/// append it.
+fn flushDecomposedMarks(
+    allocator: std.mem.Allocator,
+    output: *std.ArrayList(u21),
+    marks: *[32]u21,
+    count: *usize,
+) error{OutOfMemory}!void {
+    const n = count.*;
+    if (n == 0) return;
+    var classes: [32]u8 = undefined;
+    for (marks[0..n], 0..) |mark, i| {
+        classes[i] = combining_class.forCodepoint(mark);
+    }
+    var i: usize = 1;
+    while (i < n) : (i += 1) {
+        const mark = marks[i];
+        const class = classes[i];
+        var j = i;
+        while (j > 0 and classes[j - 1] > class) : (j -= 1) {
+            marks[j] = marks[j - 1];
+            classes[j] = classes[j - 1];
+        }
+        marks[j] = mark;
+        classes[j] = class;
+    }
+    try output.appendSlice(allocator, marks[0..n]);
+    count.* = 0;
+}
+
+/// Fast decomposing-form normalization. Inert runs are copied directly and
+/// decomposed marks are ordered in a small stack buffer; a mark sequence
+/// longer than the buffer returns false so the caller can use the segment
+/// engine.
+fn normalizeCodepointsDecomposedTryInto(
+    allocator: std.mem.Allocator,
+    codepoints: []const u21,
+    compatibility: bool,
+    output: *std.ArrayList(u21),
+) error{OutOfMemory}!bool {
+    const form: Form = if (compatibility) .nfkd else .nfd;
+    try output.ensureUnusedCapacity(allocator, codepoints.len);
+    var marks: [32]u21 = undefined;
+    var mark_count: usize = 0;
+    var index: usize = 0;
+    while (index < codepoints.len) {
+        // Inert starters cannot decompose or reorder; flush the pending
+        // marks and copy the run.
+        const run_start = index;
+        while (index < codepoints.len and
+            (codepoints[index] < 0x80 or
+                inert.isInert(codepoints[index], form)))
+        {
+            index += 1;
+        }
+        if (index > run_start) {
+            try flushDecomposedMarks(
+                allocator,
+                output,
+                &marks,
+                &mark_count,
+            );
+            try output.appendSlice(allocator, codepoints[run_start..index]);
+            continue;
+        }
+        // Decompose the non-inert scalar into its canonical (or
+        // compatibility) components. A zero-class component starts a new
+        // segment; the others order within the current mark sequence.
+        var parts: [64]u21 = undefined;
+        const count = decomposeInto(&parts, codepoints[index], compatibility);
+        index += 1;
+        for (parts[0..count]) |part| {
+            if (combining_class.forCodepoint(part) == 0) {
+                try flushDecomposedMarks(
+                    allocator,
+                    output,
+                    &marks,
+                    &mark_count,
+                );
+                try output.append(allocator, part);
+            } else {
+                if (mark_count == marks.len) return false;
+                marks[mark_count] = part;
+                mark_count += 1;
+            }
+        }
+    }
+    try flushDecomposedMarks(allocator, output, &marks, &mark_count);
+    return true;
+}
+
+fn normalizeCodepointsEngineInto(
+    allocator: std.mem.Allocator,
+    codepoints: []const u21,
+    form: Form,
+    output: *std.ArrayList(u21),
+) error{OutOfMemory}!void {
     // Decomposition rarely grows text beyond the input; reserve once so the
     // per-code-point append does not trigger repeated reallocation.
     try output.ensureUnusedCapacity(allocator, codepoints.len);
@@ -6544,4 +6661,72 @@ test "long Semitic phrases match the scalar normalization path" {
         hebrew ** 6 ++ "\u{05e9}\u{05c1}\u{05b8}",
         hebrew ** 6 ++ "\u{05e9}\u{05b8}\u{05c1}",
     );
+}
+
+test "decomposing-form fast path matches the segment engine" {
+    const testing = @import("std").testing;
+    const allocator = testing.allocator;
+    const pool = [_]u21{
+        'a',     'e',    'A',    ' ',    0x00e9,
+        0x00c5,  0x00df, 0x00b5, 0x0301, 0x0323,
+        0x0327,  0x0316, 0x0308, 0x0345, 0x0344,
+        0x05b0,  0x093c, 0x094d, 0x0e33, 0x0f73,
+        0x3042,  0x304b, 0x304c, 0x3093, 0x3099,
+        0x309a,  0x309b, 0x309f, 0x30a2, 0x30ac,
+        0x30f7,  0x30fa, 0x30fc, 0x30fe, 0x30ff,
+        0x4e16,  0x754c, 0x9fff, 0x3002, 0xff01,
+        0xff66,  0xff9e, 0xffef, 0x1100, 0x1161,
+        0x11a8,  0xac00, 0xac01, 0x115f, 0x1f600,
+        0x212b,  0x1e9b, 0x2122, 0x0385, 0x1d160,
+        0x2f800, 0x0386, 0x03ac, 0x03b1, 0x1f00,
+    };
+    var random = std.Random.DefaultPrng.init(0xdecafbad);
+    inline for (.{ .nfd, .nfkd }) |form| {
+        var fast = std.ArrayList(u21).empty;
+        defer fast.deinit(allocator);
+        var engine = std.ArrayList(u21).empty;
+        defer engine.deinit(allocator);
+        for (0..2000) |_| {
+            var input: [24]u21 = undefined;
+            const len = random.random().uintLessThan(usize, input.len + 1);
+            for (input[0..len]) |*slot| {
+                slot.* = pool[random.random().uintLessThan(usize, pool.len)];
+            }
+            fast.clearRetainingCapacity();
+            engine.clearRetainingCapacity();
+            const ok = try normalizeCodepointsDecomposedTryInto(
+                allocator,
+                input[0..len],
+                form == .nfkd,
+                &fast,
+            );
+            try testing.expect(ok);
+            try normalizeCodepointsEngineInto(
+                allocator,
+                input[0..len],
+                form,
+                &engine,
+            );
+            try testing.expectEqualSlices(u21, engine.items, fast.items);
+        }
+    }
+    // A mark sequence longer than the stack buffer falls back to the engine
+    // through the public entry point.
+    var long_marks: [40]u21 = undefined;
+    for (&long_marks) |*slot| slot.* = 0x0301;
+    var direct = std.ArrayList(u21).empty;
+    defer direct.deinit(allocator);
+    try testing.expect(!try normalizeCodepointsDecomposedTryInto(
+        allocator,
+        &long_marks,
+        false,
+        &direct,
+    ));
+    var via_public = std.ArrayList(u21).empty;
+    defer via_public.deinit(allocator);
+    try normalizeCodepointsInto(allocator, &long_marks, .nfd, &via_public);
+    try testing.expectEqual(@as(usize, 40), via_public.items.len);
+    for (via_public.items) |codepoint| {
+        try testing.expectEqual(@as(u21, 0x0301), codepoint);
+    }
 }
