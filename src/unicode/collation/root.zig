@@ -3922,10 +3922,145 @@ fn appendTailoredLatinSortKey(
     var buffer: [1024]u21 = undefined;
     const source = normalizeNfdLatinInto(&buffer, codepoints) orelse return false;
 
+    // Emit the levels while the elements are produced; only a level that
+    // outgrows its fixed array reruns the scan through the element buffer.
+    var fused = LatinLevelSink{
+        .need_secondary = strength != .primary,
+        .need_tertiary = strength != .primary and strength != .secondary,
+        .separator = strength == .quaternary or strength == .identical,
+    };
+    try scanTailoredLatinElements(
+        LatinLevelSink,
+        allocator,
+        &fused,
+        source,
+        tailoring,
+        pages,
+    );
+    if (try fused.emit(allocator, output)) {
+        if (strength == .identical) {
+            try appendIdenticalLevel(allocator, output, codepoints);
+        }
+        return true;
+    }
+
     var stack_ces: [512]LatinElement = undefined;
     var ces = ElementBuffer(LatinElement).init(allocator, &stack_ces);
     defer ces.deinit();
-    try ces.ensureTotalCapacity(source.len + 8);
+    try scanTailoredLatinElements(
+        ElementBuffer(LatinElement),
+        allocator,
+        &ces,
+        source,
+        tailoring,
+        pages,
+    );
+    if (try appendLatinCesLevels(allocator, output, ces.items(), strength)) {
+        if (strength == .identical) {
+            try appendIdenticalLevel(allocator, output, codepoints);
+        }
+        return true;
+    }
+    try output.ensureTotalCapacity(allocator, ces.items().len * 3 + 8);
+    try appendLatinCesLevel(allocator, output, ces.items(), .primary);
+    if (strength == .primary) return true;
+    try appendLatinCesLevel(allocator, output, ces.items(), .secondary);
+    if (strength == .secondary) return true;
+    try appendLatinCesLevel(allocator, output, ces.items(), .tertiary);
+    if (strength == .tertiary) return true;
+    try output.append(allocator, 0);
+    if (strength == .quaternary) return true;
+    try appendIdenticalLevel(allocator, output, codepoints);
+    return true;
+}
+
+/// Fused level sink for the tailored Latin scan: fixed arrays with one
+/// combined capacity check per element, mirroring the root fused sinks.
+const LatinLevelSink = struct {
+    primary: [1024]u32 = undefined,
+    secondary: [1024]u32 = undefined,
+    tertiary: [1024]u32 = undefined,
+    primary_len: usize = 0,
+    secondary_len: usize = 0,
+    tertiary_len: usize = 0,
+    overflow: bool = false,
+    need_secondary: bool,
+    need_tertiary: bool,
+    separator: bool,
+
+    inline fn ensureTotalCapacity(
+        _: *LatinLevelSink,
+        _: usize,
+    ) error{OutOfMemory}!void {}
+
+    inline fn append(
+        self: *LatinLevelSink,
+        _: std.mem.Allocator,
+        element: LatinElement,
+    ) error{OutOfMemory}!void {
+        // Store every weight and advance the length conditionally: zero
+        // weights are overwritten by the next element, so the branch on the
+        // data becomes a setcc.
+        const room = self.primary_len |
+            (if (self.need_secondary) self.secondary_len else 0) |
+            (if (self.need_tertiary) self.tertiary_len else 0);
+        if (room < self.primary.len) {
+            self.primary[self.primary_len] = element.primary;
+            self.primary_len += @intFromBool(element.primary != 0);
+            if (self.need_secondary) {
+                self.secondary[self.secondary_len] = element.secondary;
+                self.secondary_len += @intFromBool(element.secondary != 0);
+            }
+            if (self.need_tertiary) {
+                self.tertiary[self.tertiary_len] = element.tertiary;
+                self.tertiary_len += @intFromBool(element.tertiary != 0);
+            }
+            return;
+        }
+        self.overflow = true;
+    }
+
+    fn emit(
+        self: *LatinLevelSink,
+        allocator: std.mem.Allocator,
+        output: *std.ArrayList(u32),
+    ) error{OutOfMemory}!bool {
+        if (self.overflow) return false;
+        const total = self.primary_len + 1 +
+            (if (self.need_secondary) self.secondary_len + 1 else 0) +
+            (if (self.need_tertiary) self.tertiary_len + 1 else 0) +
+            @as(usize, @intFromBool(self.separator));
+        try output.ensureTotalCapacityPrecise(allocator, total);
+        output.appendSliceAssumeCapacity(self.primary[0..self.primary_len]);
+        output.appendAssumeCapacity(0);
+        if (self.need_secondary) {
+            output.appendSliceAssumeCapacity(
+                self.secondary[0..self.secondary_len],
+            );
+            output.appendAssumeCapacity(0);
+        }
+        if (self.need_tertiary) {
+            output.appendSliceAssumeCapacity(
+                self.tertiary[0..self.tertiary_len],
+            );
+            output.appendAssumeCapacity(0);
+        }
+        if (self.separator) output.appendAssumeCapacity(0);
+        return true;
+    }
+};
+
+/// Match tailored rules and root elements for an NFD Latin source, feeding
+/// the resulting collation elements to `sink`.
+fn scanTailoredLatinElements(
+    comptime Sink: type,
+    allocator: std.mem.Allocator,
+    sink: *Sink,
+    source: []const u21,
+    tailoring: tailorings.Tailoring,
+    pages: ?*tailorings.PageIndex,
+) error{OutOfMemory}!void {
+    try sink.ensureTotalCapacity(source.len + 8);
     var index: usize = 0;
     while (index < source.len) {
         const codepoint = source[index];
@@ -3940,7 +4075,7 @@ fn appendTailoredLatinSortKey(
                     var element_index: usize = 0;
                     while (element_index < rule.ce_count) : (element_index += 1) {
                         const element = tailorings.elementAt(rule, element_index);
-                        try ces.append(allocator, .{
+                        try sink.append(allocator, .{
                             .primary = element.primary,
                             .secondary = element.secondary,
                             .tertiary = element.tertiary,
@@ -3951,7 +4086,7 @@ fn appendTailoredLatinSortKey(
                 }
                 if (direct == 0) {
                     for (latinEntryElements(codepoint)) |element| {
-                        try ces.append(allocator, element);
+                        try sink.append(allocator, element);
                     }
                     index += 1;
                     continue;
@@ -3973,7 +4108,7 @@ fn appendTailoredLatinSortKey(
                         var element_index: usize = 0;
                         while (element_index < rule.ce_count) : (element_index += 1) {
                             const element = tailorings.elementAt(rule, element_index);
-                            try ces.append(allocator, .{
+                            try sink.append(allocator, .{
                                 .primary = element.primary,
                                 .secondary = element.secondary,
                                 .tertiary = element.tertiary,
@@ -3991,7 +4126,7 @@ fn appendTailoredLatinSortKey(
                 var element_index: usize = 0;
                 while (element_index < rule.ce_count) : (element_index += 1) {
                     const element = tailorings.elementAt(rule, element_index);
-                    try ces.append(allocator, .{
+                    try sink.append(allocator, .{
                         .primary = element.primary,
                         .secondary = element.secondary,
                         .tertiary = element.tertiary,
@@ -4002,28 +4137,10 @@ fn appendTailoredLatinSortKey(
             }
         }
         for (latinEntryElements(codepoint)) |element| {
-            try ces.append(allocator, element);
+            try sink.append(allocator, element);
         }
         index += 1;
     }
-
-    if (try appendLatinCesLevels(allocator, output, ces.items(), strength)) {
-        if (strength == .identical) {
-            try appendIdenticalLevel(allocator, output, codepoints);
-        }
-        return true;
-    }
-    try output.ensureTotalCapacity(allocator, ces.items().len * 3 + 8);
-    try appendLatinCesLevel(allocator, output, ces.items(), .primary);
-    if (strength == .primary) return true;
-    try appendLatinCesLevel(allocator, output, ces.items(), .secondary);
-    if (strength == .secondary) return true;
-    try appendLatinCesLevel(allocator, output, ces.items(), .tertiary);
-    if (strength == .tertiary) return true;
-    try output.append(allocator, 0);
-    if (strength == .quaternary) return true;
-    try appendIdenticalLevel(allocator, output, codepoints);
-    return true;
 }
 
 /// Emit all requested levels from one pass over the tailored elements.

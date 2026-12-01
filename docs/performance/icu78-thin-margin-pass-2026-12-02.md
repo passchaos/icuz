@@ -33,20 +33,20 @@ Same-contract rows, ns/B, minimum of three rounds.
 
 | Benchmark | Base icuz | Final icuz | ICU 78.3 | Final ratio |
 |---|---:|---:|---:|---:|
-| UCA sort key ASCII (reuse) | 2.133 | 2.120 | 8.090 | 3.82x |
-| UCA sort key mixed (reuse) | 4.467 | 4.259 | 6.586 | 1.55x |
-| UCA sort key Swedish (reuse) | 5.431 | 5.105 | 7.231 | 1.42x |
-| UCA sort key Swedish | 5.522 | 5.199 | 7.231 | 1.39x |
-| UCA sort key German phonebook | 5.609 | 5.444 | 9.874 | 1.81x |
-| UCA sort key mixed (utf16) | 4.272 | 3.802 | 6.586 | 1.73x |
-| UCA sort key Swedish (utf16) | 5.061 | 4.416 | 7.231 | 1.64x |
-| UCA sort key Chinese pinyin | 1.305 | 1.346 | 3.458 | 2.57x |
-| Arabic shaping (utf16 into) | 3.638 | 3.341 | 4.758 | 1.36-1.44x |
+| UCA sort key ASCII (reuse) | 2.133 | 2.072 | 8.090 | 3.90x |
+| UCA sort key mixed (reuse) | 4.467 | 4.305 | 6.586 | 1.53x |
+| UCA sort key Swedish (reuse) | 5.431 | 4.978 | 7.231 | 1.45x |
+| UCA sort key Swedish | 5.522 | 5.104 | 7.231 | 1.42x |
+| UCA sort key German phonebook | 5.609 | 5.455 | 9.874 | 1.81x |
+| UCA sort key mixed (utf16) | 4.272 | 3.824 | 6.586 | 1.72x |
+| UCA sort key Swedish (utf16) | 5.061 | 4.348 | 7.231 | 1.66x |
+| UCA sort key Chinese pinyin | 1.305 | 1.322 | 3.458 | 2.62x |
+| Arabic shaping (utf16 into) | 3.638 | 3.503 | 4.758 | 1.36-1.44x |
 
 The mixed UTF-16 row moved from 1.40x to 1.73x, the mixed reuse row
 from 1.33x to 1.55x, and the Swedish UTF-16 row from 1.40x to 1.64x.
-Swedish reuse improved from 1.30x to 1.42x, so the thinnest
-same-contract collation row is now Swedish reuse at 1.42x; the shaping
+Swedish reuse improved from 1.30x to 1.45x, so the thinnest
+same-contract collation row is now Swedish reuse at 1.45x; the shaping
 row is unchanged at 1.36-1.44x. The Chinese pinyin row gave back about
 3% in the full-suite binary while its reuse, code-point, and UTF-16
 variants stayed level; its margin remains above 2.5x.
@@ -66,6 +66,9 @@ variants stayed level; its margin remains above 2.5x.
   `sortKeyCodepointsResolved`.
 - `normalizeNfdLatinInto` writes one- and two-scalar decompositions
   with stores instead of a memcpy call.
+- The tailored Latin fast path emits the three levels while it matches
+  rules, instead of building an element buffer and rescanning it; the
+  buffered scan stays as the overflow fallback.
 - The shaping UTF-16 decode appends ASCII units (word spaces) directly
   instead of routing them through the general decoder.
 

@@ -212,6 +212,15 @@ changes on the full suite (`zig build bench-build`).
   presentation-form check. Appending them directly cut the focused
   UTF-16-into row by 3-4% and the allocating UTF-16 row by 5%; the
   UTF-8 shaping row is unaffected.
+- **Fused tailored Latin level emission.** The tailored Latin fast path
+  built a twelve-byte element buffer and rescanned it once per level; a
+  fused sink now writes the three level arrays during the match loop,
+  with the buffered scan kept as the overflow fallback. Full-suite
+  Swedish (reuse) and Swedish improved about 2% and German stayed level;
+  the focused harness showed a larger gain because its baseline binary
+  sat in an unlucky layout. Keeping the path inlined matters: an
+  out-of-line variant recovered the focused Swedish rows but cost the
+  root Latin rows about nine percent.
 
 Full-suite alternating A/B, base `228d086` against the final tree, min
 of three rounds (ns/B):
