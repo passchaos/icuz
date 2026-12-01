@@ -41,6 +41,10 @@ conservative.
 - [Raw samples](icu78-suite-fair-contract-2026-12-01.json) record all
   three rounds, harness hashes, output hashes, and the ICU package
   path.
+- The shaping rows are the noisiest in the suite. Five repeat runs of
+  the same binary spread 3.45-3.82 ns/B for the allocating UTF-16 row
+  and 3.48-3.78 for the caller-buffer row, while the ICU row stayed at
+  4.77-4.80; the 1.35-1.38x margin is stable within the parity band.
 
 ## Results
 
