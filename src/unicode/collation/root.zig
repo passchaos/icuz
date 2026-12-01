@@ -1883,13 +1883,13 @@ fn sortKeyUtf16Resolved(
                 }
             }
         }
-        while (iterator.next()) |codepoint| {
-            stack_codepoints[count] = codepoint;
-            count += 1;
+        if (iterator.index < units.len) {
+            const decoded = utf16.decodeInto(
+                units[iterator.index..],
+                stack_codepoints[count..],
+            ) orelse return error.InvalidUtf16;
+            count += decoded;
         }
-        // The iterator stops at the first invalid surrogate pair; valid
-        // input consumes every unit.
-        if (iterator.index != units.len) return error.InvalidUtf16;
         return sortKeyCodepointsResolved(
             allocator,
             stack_codepoints[0..count],
@@ -2675,11 +2675,82 @@ inline fn appendElements(
                     try appendImplicit(allocator, ces, first, reorder);
                     return 1;
                 },
-                .complex => {},
+                .complex => {
+                    // Root tables are only installed without reordering or
+                    // shifting, so cached weights need no remapping.
+                    const slot = entry.complex_slot;
+                    if (slot != 0xFFFF) {
+                        const fast = &root.complex_fast[slot];
+                        var usable = fast.unique;
+                        if (!usable) {
+                            if (index + 1 == codepoints.len) {
+                                // No following scalar can extend the entry.
+                                usable = true;
+                            } else {
+                                // A following starter below U+0300 can only
+                                // extend a contraction whose second scalar is
+                                // itself below U+0300; marks and higher
+                                // seconds keep the generic path.
+                                const next = codepoints[index + 1];
+                                if (next < 0x300 and
+                                    (fast.low_count == 0 or
+                                        (next != fast.low_second0 and
+                                            (fast.low_count < 2 or
+                                                next != fast.low_second1))))
+                                {
+                                    usable = true;
+                                }
+                            }
+                        }
+                        if (usable) {
+                            if (fast.ce_count == 1) {
+                                try ces.append(allocator, .{
+                                    .primary = fast.primary,
+                                    .secondary = fast.secondary,
+                                    .tertiary = fast.tertiary,
+                                    .variable = false,
+                                });
+                            } else {
+                                try appendEntry(
+                                    allocator,
+                                    ces,
+                                    entryAt(fast.entry_index),
+                                    reorder,
+                                );
+                            }
+                            return 1;
+                        }
+                    }
+                },
             }
         } else if (!root.page_has_entries[first >> 8]) {
             try appendImplicit(allocator, ces, first, reorder);
             return 1;
+        } else {
+            // A supplementary scalar whose only entry is a single scalar
+            // cannot be extended by a following mark, so emoji and other
+            // sparse symbol blocks skip the contraction machinery.
+            const entry_index = pageStart(first);
+            if (entry_index < entry_count) {
+                const entry = entryAt(entry_index);
+                if (entry.first == first and entry.len == 1 and
+                    (entry_index + 1 >= entry_count or
+                        entryAt(entry_index + 1).first != first))
+                {
+                    if (entry.ce_count == 1) {
+                        const element = ceAt(entry.ce_offset);
+                        try ces.append(allocator, .{
+                            .primary = element.primary,
+                            .secondary = element.secondary,
+                            .tertiary = element.tertiary,
+                            .variable = element.variable,
+                        });
+                    } else {
+                        try appendEntry(allocator, ces, entry, reorder);
+                    }
+                    return 1;
+                }
+            }
         }
     } else if (!shifted and first < 128 and ascii_usable and
         !ascii_contractions[@as(usize, first)])
@@ -2931,30 +3002,28 @@ fn appendRootLevelsFusedStrength(
             _: std.mem.Allocator,
             element: CollationElement,
         ) error{OutOfMemory}!void {
-            if (element.primary != 0) {
-                if (self.primary_len == self.primary.len) {
-                    self.overflow = true;
-                } else {
+            // One compare covers every enabled level. A level can only be
+            // full for pathological expansions, and the caller then reruns
+            // the buffered path, so the partial sink state is discarded.
+            const room = self.primary_len |
+                (if (need_secondary) self.secondary_len else 0) |
+                (if (need_tertiary) self.tertiary_len else 0);
+            if (room < self.primary.len) {
+                if (element.primary != 0) {
                     self.primary[self.primary_len] = element.primary;
                     self.primary_len += 1;
                 }
-            }
-            if (need_secondary and element.secondary != 0) {
-                if (self.secondary_len == self.secondary.len) {
-                    self.overflow = true;
-                } else {
+                if (need_secondary and element.secondary != 0) {
                     self.secondary[self.secondary_len] = element.secondary;
                     self.secondary_len += 1;
                 }
-            }
-            if (need_tertiary and element.tertiary != 0) {
-                if (self.tertiary_len == self.tertiary.len) {
-                    self.overflow = true;
-                } else {
+                if (need_tertiary and element.tertiary != 0) {
                     self.tertiary[self.tertiary_len] = element.tertiary;
                     self.tertiary_len += 1;
                 }
+                return;
             }
+            self.overflow = true;
         }
     };
     // A struct literal would zero the level arrays; initialize the scalar
@@ -3139,13 +3208,41 @@ const DirectEntry = struct {
     primary: u32 = 0,
     secondary: u32 = 0,
     tertiary: u32 = 0,
+    /// Slot in `RootTables.complex_fast` when `kind` is `.complex` and the
+    /// scalar has a unique single-scalar entry; 0xFFFF otherwise.
+    complex_slot: u16 = 0xFFFF,
     variable: bool = false,
 };
+
+/// Emission data for a `.complex` scalar whose first-scalar entry is a
+/// unique single-scalar record (an expansion such as ß, or a letter that
+/// also starts contractions such as l). When the following scalar cannot
+/// extend a contraction, the record replaces the generic slow path.
+const ComplexFast = struct {
+    /// Collation elements of the single-scalar entry when it has exactly
+    /// one; otherwise `entry_index` locates the multi-element record.
+    primary: u32 = 0,
+    secondary: u32 = 0,
+    tertiary: u32 = 0,
+    entry_index: u16 = 0xFFFF,
+    ce_count: u8 = 0,
+    /// Number of contractions starting with the scalar whose second scalar
+    /// is below 0x300 (0..2). Only these can match a contiguous starter.
+    low_count: u8 = 0,
+    low_second0: u32 = 0,
+    low_second1: u32 = 0,
+    /// True when no multi-scalar entry starts with the scalar, so no
+    /// following scalar can extend it.
+    unique: bool = false,
+};
+
+const complex_fast_limit = 2048;
 
 const contraction_page_limit = 32;
 
 const RootTables = struct {
     direct: [direct_bmp_limit]DirectEntry = undefined,
+    complex_fast: [complex_fast_limit]ComplexFast = undefined,
     /// True when at least one root entry starts on the 256-scalar page.
     page_has_entries: [0x1100]bool = undefined,
     /// Page slot for scalars that start a multi-scalar root entry, or 0xFF.
@@ -3171,40 +3268,92 @@ fn ensureRootTables() void {
         if (root_tables_state.load(.acquire) == 2) return;
         std.atomic.spinLoopHint();
     }
+    var next_complex_slot: u16 = 0;
     for (0..direct_bmp_limit) |codepoint| {
         var entry_index = pageStart(@intCast(codepoint));
         var single: ?Entry = null;
-        var has_long = false;
+        var single_index: u16 = 0;
+        var duplicate_single = false;
+        var contractions = false;
+        var low_count: u8 = 0;
+        var low_seconds = [2]u32{ 0, 0 };
+        var low_overflow = false;
         while (entry_index < entry_count) : (entry_index += 1) {
             const entry = entryAt(entry_index);
             if (entry.first != codepoint) break;
             if (entry.len > 1) {
-                has_long = true;
+                contractions = true;
+                // Only a contraction whose second scalar is below 0x300 can
+                // match a contiguous starter; list those for the fast path.
+                const second = entry.second;
+                if (second < 0x300 and !low_overflow) {
+                    if (low_count == 0) {
+                        low_seconds[0] = second;
+                        low_count = 1;
+                    } else if (second == low_seconds[0] or
+                        (low_count == 2 and second == low_seconds[1]))
+                    {
+                        // Already listed.
+                    } else if (low_count == 1) {
+                        low_seconds[1] = second;
+                        low_count = 2;
+                    } else {
+                        low_overflow = true;
+                    }
+                }
                 continue;
             }
-            if (single != null) has_long = true;
+            if (single != null) duplicate_single = true;
             single = entry;
+            single_index = @intCast(entry_index);
         }
-        if (has_long) {
-            root_tables_storage.direct[codepoint] = .{ .kind = .complex };
-            continue;
-        }
-        if (single) |entry| {
-            if (entry.ce_count != 1) {
-                root_tables_storage.direct[codepoint] = .{ .kind = .complex };
+        if (!contractions and !duplicate_single) {
+            if (single) |entry| {
+                if (entry.ce_count == 1) {
+                    const element = ceAt(entry.ce_offset);
+                    root_tables_storage.direct[codepoint] = .{
+                        .kind = .direct,
+                        .primary = element.primary,
+                        .secondary = element.secondary,
+                        .tertiary = element.tertiary,
+                        .variable = element.variable,
+                    };
+                    continue;
+                }
+            } else {
+                root_tables_storage.direct[codepoint] = .{ .kind = .implicit };
                 continue;
             }
-            const element = ceAt(entry.ce_offset);
-            root_tables_storage.direct[codepoint] = .{
-                .kind = .direct,
-                .primary = element.primary,
-                .secondary = element.secondary,
-                .tertiary = element.tertiary,
-                .variable = element.variable,
-            };
-        } else {
-            root_tables_storage.direct[codepoint] = .{ .kind = .implicit };
         }
+        // Complex scalar: cache the single-scalar entry so a context that
+        // cannot extend a contraction skips the generic entry scan.
+        var slot: u16 = 0xFFFF;
+        if (single != null and !duplicate_single and !low_overflow and
+            next_complex_slot < complex_fast_limit)
+        {
+            slot = next_complex_slot;
+            next_complex_slot += 1;
+            const entry = single.?;
+            var fast = ComplexFast{
+                .entry_index = single_index,
+                .ce_count = entry.ce_count,
+                .low_count = low_count,
+                .low_second0 = low_seconds[0],
+                .low_second1 = low_seconds[1],
+                .unique = !contractions,
+            };
+            if (entry.ce_count == 1) {
+                const element = ceAt(entry.ce_offset);
+                fast.primary = element.primary;
+                fast.secondary = element.secondary;
+                fast.tertiary = element.tertiary;
+            }
+            root_tables_storage.complex_fast[slot] = fast;
+        }
+        root_tables_storage.direct[codepoint] = .{
+            .kind = .complex,
+            .complex_slot = slot,
+        };
     }
     for (0..0x1100) |page| {
         const entry_index = pageStart(@intCast(page << 8));
@@ -4528,30 +4677,28 @@ fn FusedLevelSink(comptime strength: Strength) type {
             _: std.mem.Allocator,
             element: CollationElement,
         ) error{OutOfMemory}!void {
-            if (element.primary != 0) {
-                if (self.primary_len == self.primary.len) {
-                    self.overflow = true;
-                } else {
+            // One compare covers every enabled level; a full level only
+            // happens for pathological expansions, and the caller then
+            // reruns the buffered path.
+            const room = self.primary_len |
+                (if (need_secondary) self.secondary_len else 0) |
+                (if (need_tertiary) self.tertiary_len else 0);
+            if (room < self.primary.len) {
+                if (element.primary != 0) {
                     self.primary[self.primary_len] = element.primary;
                     self.primary_len += 1;
                 }
-            }
-            if (need_secondary and element.secondary != 0) {
-                if (self.secondary_len == self.secondary.len) {
-                    self.overflow = true;
-                } else {
+                if (need_secondary and element.secondary != 0) {
                     self.secondary[self.secondary_len] = element.secondary;
                     self.secondary_len += 1;
                 }
-            }
-            if (need_tertiary and element.tertiary != 0) {
-                if (self.tertiary_len == self.tertiary.len) {
-                    self.overflow = true;
-                } else {
+                if (need_tertiary and element.tertiary != 0) {
                     self.tertiary[self.tertiary_len] = element.tertiary;
                     self.tertiary_len += 1;
                 }
+                return;
             }
+            self.overflow = true;
         }
 
         /// Reserve room for `run` more weights; a fixed sink that cannot

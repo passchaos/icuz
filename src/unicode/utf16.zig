@@ -61,6 +61,45 @@ pub inline fn packedLength(value: u32) usize {
     return (value & 1) + 1;
 }
 
+/// Decode a UTF-16 slice into `dest`, which must hold at least `units.len`
+/// scalars. Returns the scalar count, or null for invalid UTF-16.
+///
+/// Eight non-surrogate units widen per iteration, so prose pays one vector
+/// store per eight units instead of eight scalar branches. Surrogate pairs
+/// and the tail fall back to the scalar loop.
+pub fn decodeInto(units: []const u16, dest: []u21) ?usize {
+    var index: usize = 0;
+    var count: usize = 0;
+    const V = @Vector(8, u16);
+    while (index + 8 <= units.len) {
+        const chunk = @as(*align(2) const V, @ptrCast(units.ptr + index)).*;
+        const surrogate = (chunk & @as(V, @splat(0xf800))) ==
+            @as(V, @splat(0xd800));
+        if (@reduce(.Or, surrogate)) break;
+        const wide: @Vector(8, u21) = @intCast(chunk);
+        inline for (0..8) |lane| dest[count + lane] = wide[lane];
+        index += 8;
+        count += 8;
+    }
+    while (index < units.len) {
+        const unit = units[index];
+        if (unit < 0xd800 or unit > 0xdfff) {
+            dest[count] = unit;
+            count += 1;
+            index += 1;
+            continue;
+        }
+        if (unit >= 0xdc00 or index + 1 >= units.len) return null;
+        const low = units[index + 1];
+        if (low < 0xdc00 or low > 0xdfff) return null;
+        dest[count] = 0x10000 +
+            ((@as(u21, unit - 0xd800) << 10) | @as(u21, low - 0xdc00));
+        count += 1;
+        index += 2;
+    }
+    return count;
+}
+
 /// Decode a validated UTF-16 slice into code points.
 pub fn decodeAlloc(
     allocator: std.mem.Allocator,
@@ -120,6 +159,45 @@ pub const utf16ToUtf8Into = transcode.utf16ToUtf8Into;
 
 test {
     _ = @import("utf/tests.zig");
+}
+
+test "bulk decode matches the iterator" {
+    const testing = @import("std").testing;
+    const samples = [_][]const u16{
+        &.{},
+        &.{0x0041},
+        &.{ 0x0041, 0x00e9, 0x0915, 0x05d0 },
+        &.{
+            0x0041, 0x0042, 0x0043, 0x0044, 0x0045, 0x0046, 0x0047,
+            0xD83D, 0xDE00, 0x0048,
+        },
+        &.{ 0xD83D, 0xDE00, 0xD83D, 0xDE00 },
+        &.{ 0xDBFF, 0xDFFF },
+    };
+    for (samples) |units| {
+        var expected: [16]u21 = undefined;
+        var count: usize = 0;
+        var iterator = Iterator{ .units = units };
+        while (iterator.next()) |codepoint| : (count += 1) {
+            expected[count] = codepoint;
+        }
+        var actual: [16]u21 = undefined;
+        try testing.expectEqual(count, decodeInto(units, &actual).?);
+        try testing.expectEqualSlices(u21, expected[0..count], actual[0..count]);
+    }
+    var dest: [2]u21 = undefined;
+    try testing.expectEqual(
+        @as(?usize, null),
+        decodeInto(&.{0xD800}, &dest),
+    );
+    try testing.expectEqual(
+        @as(?usize, null),
+        decodeInto(&.{ 0xD800, 0x0041 }, &dest),
+    );
+    try testing.expectEqual(
+        @as(?usize, null),
+        decodeInto(&.{ 0xDC00, 0xD800 }, &dest),
+    );
 }
 
 test "UTF-16 validation and surrogate pairs" {
