@@ -932,46 +932,19 @@ fn normalizeFusedInto(
                     );
                 }
                 // A composed syllable is always U+AC00..U+D7A3, so it
-                // encodes to exactly three bytes; write them in place.
-                // Decomposed Korean often arrives as repeated L V (T) groups
-                // separated by a space, so keep composing after short ASCII
-                // spans instead of re-entering the dispatch cascade.
-                var cursor = syllable_end;
-                var syllable = composed;
-                while (true) {
-                    const slot = try output.addManyAsSlice(allocator, 3);
-                    slot[0] = @intCast(0xe0 | (syllable >> 12));
-                    slot[1] = @intCast(0x80 | ((syllable >> 6) & 0x3f));
-                    slot[2] = @intCast(0x80 | (syllable & 0x3f));
-                    var probe = cursor;
-                    while (probe < text.len and probe - cursor < 2 and
-                        text[probe] < 0x80)
-                    {
-                        probe += 1;
-                    }
-                    if (probe + 3 > text.len or text[probe] != 0xe1) break;
-                    const second = text[probe + 1];
-                    const third = text[probe + 2];
-                    if (second & 0xfc != 0x84 or third & 0xc0 != 0x80) break;
-                    const l: u21 = 0x1000 +
-                        (@as(u21, second & 0x3f) << 6) + (third & 0x3f);
-                    const next = hangulSyllableAt(
-                        text,
-                        l,
-                        probe + 3,
-                        &syllable_end,
-                    ) orelse break;
-                    if (probe > cursor) {
-                        try appendBytes(
-                            allocator,
-                            output,
-                            text[cursor..probe],
-                        );
-                    }
-                    syllable = next;
-                    cursor = syllable_end;
-                }
-                index = cursor;
+                // encodes to exactly three bytes. Decomposed Korean often
+                // arrives as repeated L V (T) groups separated by a space, so
+                // the helper keeps composing after short ASCII spans instead
+                // of re-entering the dispatch cascade. It stays out of line so
+                // this function's hot blocks keep their layout.
+                index = try composeJamoRun(
+                    allocator,
+                    text,
+                    output,
+                    start,
+                    syllable_end,
+                    composed,
+                );
                 stable_start = index;
                 starter = null;
                 starter_offset = index;
@@ -5060,6 +5033,61 @@ fn hangulSyllableAt(
     }
     end.* = after_v;
     return lv;
+}
+
+/// Compose a run of L V (T) jamo groups into precomposed syllables and write
+/// them to `output`, bridging up to two ASCII bytes between groups. The
+/// caller has already emitted the text before `start` and handled the first
+/// group through `first_syllable`. Returns the offset one past the last
+/// consumed group. Kept out of line so the fused scan's hot blocks keep
+/// their layout.
+noinline fn composeJamoRun(
+    allocator: std.mem.Allocator,
+    text: []const u8,
+    output: *std.ArrayList(u8),
+    start: usize,
+    first_end: usize,
+    first_syllable: u21,
+) error{OutOfMemory}!usize {
+    var cursor = first_end;
+    var syllable = first_syllable;
+    try output.ensureUnusedCapacity(allocator, text.len - start);
+    const spare = output.unusedCapacitySlice();
+    var written: usize = 0;
+    while (true) {
+        spare[written] = @intCast(0xe0 | (syllable >> 12));
+        spare[written + 1] = @intCast(0x80 | ((syllable >> 6) & 0x3f));
+        spare[written + 2] = @intCast(0x80 | (syllable & 0x3f));
+        written += 3;
+        var probe = cursor;
+        while (probe < text.len and probe - cursor < 2 and text[probe] < 0x80) {
+            probe += 1;
+        }
+        if (probe + 3 > text.len or text[probe] != 0xe1) break;
+        const second = text[probe + 1];
+        const third = text[probe + 2];
+        if (second & 0xfc != 0x84 or third & 0xc0 != 0x80) break;
+        const l: u21 = 0x1000 +
+            (@as(u21, second & 0x3f) << 6) + (third & 0x3f);
+        var syllable_end: usize = undefined;
+        const next = hangulSyllableAt(
+            text,
+            l,
+            probe + 3,
+            &syllable_end,
+        ) orelse break;
+        if (probe > cursor) {
+            @memcpy(
+                spare[written..][0 .. probe - cursor],
+                text[cursor..probe],
+            );
+            written += probe - cursor;
+        }
+        syllable = next;
+        cursor = syllable_end;
+    }
+    output.items.len += written;
+    return cursor;
 }
 
 /// Decode a three-byte Hangul jamo (U+1100..U+11FF) at `index`, or return
