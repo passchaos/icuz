@@ -473,6 +473,7 @@ fn shapeArabicPipeline(
     var shaped: ?[]u21 = null;
     defer if (shaped) |storage| allocator.free(storage);
     var result: []const u21 = working;
+    var reversed_output = false;
 
     if (options.letters != .noop) {
         // Only the decomposed forms expand: a resize unshape splits each
@@ -561,7 +562,14 @@ fn shapeArabicPipeline(
         }
 
         if (options.text_direction == .logical) {
-            invertBufferSpaces(storage[0..length]);
+            if (encoding == .utf16 and options.digits == .noop) {
+                // The UTF-16 encoder can walk the reversed middle backwards
+                // and emit the logical order directly, so the second
+                // full-buffer inversion is skipped.
+                reversed_output = true;
+            } else {
+                invertBufferSpaces(storage[0..length]);
+            }
         }
         result = storage[0..length];
     }
@@ -574,22 +582,37 @@ fn shapeArabicPipeline(
                 result,
                 output,
             ),
-            .utf16 => try encodeUtf16Append(
-                output_allocator,
-                result,
-                result.len + supplementary,
-                output,
-            ),
+            .utf16 => if (reversed_output)
+                try encodeUtf16AppendReversed(
+                    output_allocator,
+                    result,
+                    result.len + supplementary,
+                    output,
+                )
+            else
+                try encodeUtf16Append(
+                    output_allocator,
+                    result,
+                    result.len + supplementary,
+                    output,
+                ),
         }
         return output.items[before..];
     }
     return switch (encoding) {
         .utf8 => encodeUtf8(output_allocator, result),
-        .utf16 => encodeUtf16(
-            output_allocator,
-            result,
-            result.len + supplementary,
-        ),
+        .utf16 => if (reversed_output)
+            encodeUtf16Reversed(
+                output_allocator,
+                result,
+                result.len + supplementary,
+            )
+        else
+            encodeUtf16(
+                output_allocator,
+                result,
+                result.len + supplementary,
+            ),
     };
 }
 
@@ -653,6 +676,97 @@ fn encodeUtf16Append(
         spare[written] = @intCast(0xd800 + (value >> 10));
         spare[written + 1] = @intCast(0xdc00 + (value & 0x3ff));
         written += 2;
+    }
+    std.debug.assert(written == size);
+    output.items.len += written;
+}
+
+/// Leading and trailing space runs preserved by the logical inversion.
+const EdgeSpaces = struct { left: usize, right: usize };
+
+inline fn bufferEdgeSpaces(buffer: []const u21) EdgeSpaces {
+    var left: usize = 0;
+    while (left < buffer.len and buffer[left] == SPACE_CHAR) left += 1;
+    var right: usize = 0;
+    if (left < buffer.len) {
+        while (buffer[buffer.len - 1 - right] == SPACE_CHAR) right += 1;
+    }
+    return .{ .left = left, .right = right };
+}
+
+/// Encode a logically reversed buffer: the preserved edge spaces stay in
+/// place and the reversed middle is walked backwards.
+fn encodeUtf16Reversed(
+    allocator: std.mem.Allocator,
+    buffer: []const u21,
+    size: usize,
+) Error![]u16 {
+    const output = try allocator.alloc(u16, size);
+    errdefer allocator.free(output);
+    var written: usize = 0;
+    const edges = bufferEdgeSpaces(buffer);
+    var i: usize = 0;
+    while (i < edges.left) : (i += 1) {
+        output[written] = @intCast(buffer[i]);
+        written += 1;
+    }
+    i = buffer.len - edges.right;
+    while (i > edges.left) {
+        i -= 1;
+        const codepoint = buffer[i];
+        if (codepoint <= 0xffff) {
+            output[written] = @intCast(codepoint);
+            written += 1;
+            continue;
+        }
+        const value = codepoint - 0x10000;
+        output[written] = @intCast(0xd800 + (value >> 10));
+        output[written + 1] = @intCast(0xdc00 + (value & 0x3ff));
+        written += 2;
+    }
+    i = buffer.len - edges.right;
+    while (i < buffer.len) : (i += 1) {
+        output[written] = @intCast(buffer[i]);
+        written += 1;
+    }
+    std.debug.assert(written == size);
+    return output;
+}
+
+/// Append a logically reversed buffer to `output`.
+fn encodeUtf16AppendReversed(
+    allocator: std.mem.Allocator,
+    buffer: []const u21,
+    size: usize,
+    output: *std.ArrayList(u16),
+) Error!void {
+    try output.ensureUnusedCapacity(allocator, size);
+    const spare = output.unusedCapacitySlice();
+    var written: usize = 0;
+    const edges = bufferEdgeSpaces(buffer);
+    var i: usize = 0;
+    while (i < edges.left) : (i += 1) {
+        spare[written] = @intCast(buffer[i]);
+        written += 1;
+    }
+    i = buffer.len - edges.right;
+    while (i > edges.left) {
+        i -= 1;
+        const codepoint = buffer[i];
+        if (codepoint <= 0xffff) {
+            spare[written] = @intCast(codepoint);
+            written += 1;
+            continue;
+        }
+        const value = codepoint - 0x10000;
+        spare[written] = @intCast(0xd800 + (value >> 10));
+        spare[written + 1] = @intCast(0xdc00 + (value & 0x3ff));
+        written += 2;
+    }
+    i = buffer.len - edges.right;
+    while (i < buffer.len) : (i += 1) {
+        spare[written] = @intCast(buffer[i]);
+        written += 1;
     }
     std.debug.assert(written == size);
     output.items.len += written;
