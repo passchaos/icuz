@@ -35,6 +35,16 @@ pub fn foldInto(
     units: []const u16,
     output: *std.ArrayList(u16),
 ) Error!void {
+    // The fold instantiation stays out of line so its run scan keeps a
+    // stable placement; the simple mappings keep the inlined body.
+    return foldIntoOutOfLine(allocator, units, output);
+}
+
+noinline fn foldIntoOutOfLine(
+    allocator: std.mem.Allocator,
+    units: []const u16,
+    output: *std.ArrayList(u16),
+) Error!void {
     return mapInto(allocator, units, .lower, .fold, output);
 }
 
