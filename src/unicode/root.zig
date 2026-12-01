@@ -613,6 +613,8 @@ pub const ShapeDigits = shape_mod.Digits;
 pub const ShapeDigitType = shape_mod.DigitType;
 pub const shapeArabicAlloc = shape_mod.shapeArabicAlloc;
 pub const shapeArabicUtf16Alloc = shape_mod.shapeArabicUtf16Alloc;
+pub const shapeArabicInto = shape_mod.shapeArabicInto;
+pub const shapeArabicUtf16Into = shape_mod.shapeArabicUtf16Into;
 
 pub const ListStyle = list_mod.Style;
 pub const Gender = gender_mod.Gender;

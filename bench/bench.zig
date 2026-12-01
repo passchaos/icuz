@@ -1634,6 +1634,73 @@ fn benchShapeArabicUtf16(allocator: std.mem.Allocator) void {
     reportBytes("Arabic shaping (utf16)", rounds * bytes, best);
 }
 
+/// Mirror ICU's `u_shapeArabic`: one caller buffer reused across calls.
+fn benchShapeArabicInto(allocator: std.mem.Allocator) void {
+    var buffer = std.ArrayList(u8).empty;
+    defer buffer.deinit(allocator);
+    buffer.ensureTotalCapacity(allocator, 1024) catch unreachable;
+    var best: u64 = std.math.maxInt(u64);
+    const trials = 5;
+    const rounds = 2000;
+    var bytes: usize = 0;
+    for (shape_texts) |text| bytes += text.len;
+    for (0..trials) |_| {
+        const start = now();
+        for (0..rounds) |_| {
+            for (shape_texts) |text| {
+                buffer.clearRetainingCapacity();
+                icuz.shape.shapeArabicInto(
+                    allocator,
+                    text,
+                    .{ .letters = .shape },
+                    &buffer,
+                ) catch unreachable;
+                sink +%= buffer.items.len;
+            }
+        }
+        const elapsed: u64 = @intCast(now() - start);
+        if (elapsed < best) best = elapsed;
+    }
+    reportBytes("Arabic shaping (into)", rounds * bytes, best);
+}
+
+fn benchShapeArabicUtf16Into(allocator: std.mem.Allocator) void {
+    var units_list: [shape_texts.len][]u16 = undefined;
+    var bytes: usize = 0;
+    for (shape_texts, 0..) |text, index| {
+        units_list[index] = std.unicode.utf8ToUtf16LeAlloc(
+            allocator,
+            text,
+        ) catch unreachable;
+        bytes += text.len;
+    }
+    defer for (units_list) |units| allocator.free(units);
+    var buffer = std.ArrayList(u16).empty;
+    defer buffer.deinit(allocator);
+    buffer.ensureTotalCapacity(allocator, 512) catch unreachable;
+    var best: u64 = std.math.maxInt(u64);
+    const trials = 5;
+    const rounds = 2000;
+    for (0..trials) |_| {
+        const start = now();
+        for (0..rounds) |_| {
+            for (units_list) |units| {
+                buffer.clearRetainingCapacity();
+                icuz.shape.shapeArabicUtf16Into(
+                    allocator,
+                    units,
+                    .{ .letters = .shape },
+                    &buffer,
+                ) catch unreachable;
+                sink +%= buffer.items.len;
+            }
+        }
+        const elapsed: u64 = @intCast(now() - start);
+        if (elapsed < best) best = elapsed;
+    }
+    reportBytes("Arabic shaping (utf16 into)", rounds * bytes, best);
+}
+
 fn benchSpoofSkeleton(allocator: std.mem.Allocator) void {
     var checker = icuz.spoof.Checker.init();
     var best: u64 = std.math.maxInt(u64);
@@ -2311,6 +2378,8 @@ pub fn main() !void {
     std.debug.print("\n-- shaping --\n", .{});
     benchShapeArabic(allocator);
     benchShapeArabicUtf16(allocator);
+    benchShapeArabicInto(allocator);
+    benchShapeArabicUtf16Into(allocator);
 
     std.debug.print("\n-- spoof --\n", .{});
     benchSpoofSkeleton(allocator);

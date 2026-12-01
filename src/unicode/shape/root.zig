@@ -198,6 +198,27 @@ pub fn shapeArabicUtf16Alloc(
     return shapeAlloc(.utf16, allocator, units, options);
 }
 
+/// Append shaped or unshaped Arabic text to `output`. The caller's buffer is
+/// reused across calls, so repeated shaping needs no per-call allocation.
+pub fn shapeArabicInto(
+    allocator: std.mem.Allocator,
+    text: []const u8,
+    options: Options,
+    output: *std.ArrayList(u8),
+) Error!void {
+    return shapeInto(.utf8, allocator, text, options, output);
+}
+
+/// Append shaped or unshaped Arabic text in UTF-16 to `output`.
+pub fn shapeArabicUtf16Into(
+    allocator: std.mem.Allocator,
+    units: []const u16,
+    options: Options,
+    output: *std.ArrayList(u16),
+) Error!void {
+    return shapeInto(.utf16, allocator, units, options, output);
+}
+
 const Encoding = enum { utf8, utf16 };
 
 fn Input(comptime encoding: Encoding) type {
@@ -250,6 +271,42 @@ fn shapeAlloc(
         else => return err,
     }
     return shapeArabicInner(encoding, allocator, allocator, text, options);
+}
+
+/// Run the pipeline with the working buffers on a stack arena and append the
+/// encoded result to the caller's buffer. Long inputs retry on the heap.
+fn shapeInto(
+    comptime encoding: Encoding,
+    allocator: std.mem.Allocator,
+    text: Input(encoding),
+    options: Options,
+    output: *std.ArrayList(Unit(encoding)),
+) Error!void {
+    const before = output.items.len;
+    var stack: [8192]u8 = undefined;
+    var fixed = std.heap.FixedBufferAllocator.init(&stack);
+    if (shapeArabicInnerInto(
+        encoding,
+        fixed.allocator(),
+        allocator,
+        text,
+        options,
+        output,
+    )) |_| {
+        return;
+    } else |err| switch (err) {
+        error.OutOfMemory => {},
+        else => return err,
+    }
+    output.shrinkRetainingCapacity(before);
+    _ = try shapeArabicInnerInto(
+        encoding,
+        allocator,
+        allocator,
+        text,
+        options,
+        output,
+    );
 }
 
 /// Decode and validate `text` into `source`. Returns whether any presentation
@@ -332,6 +389,46 @@ fn shapeArabicInner(
     text: Input(encoding),
     options: Options,
 ) Error!Output(encoding) {
+    return shapeArabicPipeline(
+        encoding,
+        false,
+        allocator,
+        output_allocator,
+        text,
+        options,
+        undefined,
+    );
+}
+
+fn shapeArabicInnerInto(
+    comptime encoding: Encoding,
+    allocator: std.mem.Allocator,
+    output_allocator: std.mem.Allocator,
+    text: Input(encoding),
+    options: Options,
+    output: *std.ArrayList(Unit(encoding)),
+) Error!Output(encoding) {
+    return shapeArabicPipeline(
+        encoding,
+        true,
+        allocator,
+        output_allocator,
+        text,
+        options,
+        output,
+    );
+}
+
+fn shapeArabicPipeline(
+    comptime encoding: Encoding,
+    comptime into: bool,
+    allocator: std.mem.Allocator,
+    output_allocator: std.mem.Allocator,
+    text: Input(encoding),
+    options: Options,
+    output: if (into) *std.ArrayList(Unit(encoding)) else void,
+) Error!Output(encoding) {
+    const before = if (into) output.items.len else 0;
     try validateOptions(options);
 
     var source = std.ArrayList(u21).empty;
@@ -347,6 +444,7 @@ fn shapeArabicInner(
         &supplementary,
     );
     if (source.items.len == 0) {
+        if (into) return output.items[before..];
         return output_allocator.alloc(Unit(encoding), 0);
     }
 
@@ -469,6 +567,22 @@ fn shapeArabicInner(
     }
 
     try shapeDigits(@constCast(result), options);
+    if (into) {
+        switch (encoding) {
+            .utf8 => try encodeUtf8Append(
+                output_allocator,
+                result,
+                output,
+            ),
+            .utf16 => try encodeUtf16Append(
+                output_allocator,
+                result,
+                result.len + supplementary,
+                output,
+            ),
+        }
+        return output.items[before..];
+    }
     return switch (encoding) {
         .utf8 => encodeUtf8(output_allocator, result),
         .utf16 => encodeUtf16(
@@ -517,6 +631,67 @@ fn encodeUtf16(
     }
     std.debug.assert(written == size);
     return output;
+}
+
+/// Append the exact UTF-16 encoding to `output`.
+fn encodeUtf16Append(
+    allocator: std.mem.Allocator,
+    codepoints: []const u21,
+    size: usize,
+    output: *std.ArrayList(u16),
+) Error!void {
+    try output.ensureUnusedCapacity(allocator, size);
+    const spare = output.unusedCapacitySlice();
+    var written: usize = 0;
+    for (codepoints) |codepoint| {
+        if (codepoint <= 0xffff) {
+            spare[written] = @intCast(codepoint);
+            written += 1;
+            continue;
+        }
+        const value = codepoint - 0x10000;
+        spare[written] = @intCast(0xd800 + (value >> 10));
+        spare[written + 1] = @intCast(0xdc00 + (value & 0x3ff));
+        written += 2;
+    }
+    std.debug.assert(written == size);
+    output.items.len += written;
+}
+
+/// Append the UTF-8 encoding to `output` with one exact reservation.
+fn encodeUtf8Append(
+    allocator: std.mem.Allocator,
+    codepoints: []const u21,
+    output: *std.ArrayList(u8),
+) Error!void {
+    var size: usize = 0;
+    for (codepoints) |codepoint| {
+        size += if (codepoint < 0x80)
+            1
+        else if (codepoint < 0x800)
+            2
+        else if (codepoint < 0x10000)
+            3
+        else
+            4;
+    }
+    try output.ensureUnusedCapacity(allocator, size);
+    const spare = output.unusedCapacitySlice();
+    var written: usize = 0;
+    for (codepoints) |codepoint| {
+        if (codepoint >= 0x800 and codepoint < 0x10000 and
+            written + 4 <= size)
+        {
+            const bytes: u32 = (@as(u32, 0xE0 | (codepoint >> 12))) |
+                (@as(u32, 0x80 | ((codepoint >> 6) & 0x3F)) << 8) |
+                (@as(u32, 0x80 | (codepoint & 0x3F)) << 16);
+            std.mem.writeInt(u32, spare[written..][0..4], bytes, .little);
+            written += 3;
+        } else {
+            written += scalar.encodeUtf8(spare[written..], codepoint);
+        }
+    }
+    output.items.len += written;
 }
 
 fn encodeUtf8(
@@ -711,6 +886,10 @@ fn shapeUnicode(
     var seenfam_found = false;
     var yehhamza_found = false;
     var tashkeel_found = false;
+    // The seen-family and yeh-hamza flags only feed the two-cell
+    // composition, which is a no-op unless one of those options is set.
+    const track_seen_yeh = options.yeh_hamza_twocell_near or
+        options.seen_twocell_near;
 
     var i: isize = @as(isize, @intCast(length)) - 1;
     const iend: isize = -1;
@@ -756,17 +935,19 @@ fn shapeUnicode(
                 curr_link = getLink(w_lamalef);
             }
 
-            if (i > 0 and dest[@intCast(i - 1)] == SPACE_CHAR) {
-                if (isSeenFamilyChar(dest[@intCast(i)])) {
-                    seenfam_found = true;
-                } else if (dest[@intCast(i)] == YEH_HAMZA_CHAR) {
-                    yehhamza_found = true;
-                }
-            } else if (i == 0) {
-                if (isSeenFamilyChar(dest[0])) {
-                    seenfam_found = true;
-                } else if (dest[0] == YEH_HAMZA_CHAR) {
-                    yehhamza_found = true;
+            if (track_seen_yeh) {
+                if (i > 0 and dest[@intCast(i - 1)] == SPACE_CHAR) {
+                    if (isSeenFamilyChar(dest[@intCast(i)])) {
+                        seenfam_found = true;
+                    } else if (dest[@intCast(i)] == YEH_HAMZA_CHAR) {
+                        yehhamza_found = true;
+                    }
+                } else if (i == 0) {
+                    if (isSeenFamilyChar(dest[0])) {
+                        seenfam_found = true;
+                    } else if (dest[0] == YEH_HAMZA_CHAR) {
+                        yehhamza_found = true;
+                    }
                 }
             }
 
@@ -1467,6 +1648,30 @@ test "ICU Arabic shaping conformance" {
         testing.expectEqualSlices(u16, expected_units, actual_units) catch |err| {
             std.debug.print(
                 "UTF-16 shaping case {d} options=0x{x}\n",
+                .{ index, raw },
+            );
+            return err;
+        };
+
+        // The caller-buffer entries append the same text at the current end.
+        var into_buffer = std.ArrayList(u8).empty;
+        defer into_buffer.deinit(allocator);
+        try into_buffer.append(allocator, 'x');
+        try shapeArabicInto(allocator, input, options, &into_buffer);
+        testing.expectEqualSlices(u8, expected, into_buffer.items[1..]) catch |err| {
+            std.debug.print(
+                "shaping Into case {d} options=0x{x}\n",
+                .{ index, raw },
+            );
+            return err;
+        };
+        var into_units = std.ArrayList(u16).empty;
+        defer into_units.deinit(allocator);
+        try into_units.append(allocator, 0x58);
+        try shapeArabicUtf16Into(allocator, units, options, &into_units);
+        testing.expectEqualSlices(u16, expected_units, into_units.items[1..]) catch |err| {
+            std.debug.print(
+                "UTF-16 shaping Into case {d} options=0x{x}\n",
                 .{ index, raw },
             );
             return err;
