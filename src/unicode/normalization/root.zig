@@ -3258,7 +3258,8 @@ fn cjkLeading(units: []const u16) bool {
     if (units.len == 0) return false;
     const first = units[0];
     return (first >= 0x3000 and first <= 0x30ff) or
-        (first >= 0x3400 and first <= 0x9fff);
+        (first >= 0x3400 and first <= 0x9fff) or
+        (first >= 0xac00 and first <= 0xd7a3);
 }
 
 /// Quick-check the slice, then run the fused normalizer from the first
@@ -3532,6 +3533,17 @@ inline fn cjkWindowInertNfc16(units: []const u16, offset: usize) bool {
     return @reduce(.And, main_ok | fullwidth);
 }
 
+/// True when every lane is an inert NFC starter in a Hangul-led run: a
+/// precomposed Hangul syllable or ASCII. Both are unchanged and neither can
+/// compose as a second scalar, so a run can span words and punctuation.
+inline fn hangulAsciiWindow16(units: []const u16, offset: usize) bool {
+    const U = @Vector(16, u16);
+    const v = @as(*align(2) const U, @ptrCast(units.ptr + offset)).*;
+    const hangul = (v >= @as(U, @splat(0xac00))) &
+        (v <= @as(U, @splat(0xd7a3)));
+    return @reduce(.And, hangul | (v < @as(U, @splat(0x80))));
+}
+
 /// Scan an inert NFC run over the kana and CJK blocks. Returns the offset
 /// one past the run; `start` must satisfy cjkScalarInertNfc(units[start]).
 inline fn cjkInertRunEndNfc(units: []const u16, start: usize) usize {
@@ -3644,6 +3656,27 @@ fn quickCheckUtf16(
             starter = null;
             starter_offset = run_start;
             previous_input_class = 0;
+            continue;
+        }
+        // Precomposed Hangul syllables and ASCII are inert starters under
+        // the composed forms, so a Hangul-led run spans the syllables, the
+        // spaces between words, and the punctuation. The last scalar stays
+        // the starter because a trailing jamo T composes with an LV syllable.
+        if (compose and unit >= 0xac00 and unit <= 0xd7a3) {
+            var end = cursor;
+            while (end + 16 <= units.len and hangulAsciiWindow16(units, end)) {
+                end += 16;
+            }
+            while (end < units.len and
+                (units[end] < 0x80 or
+                    (units[end] >= 0xac00 and units[end] <= 0xd7a3)))
+            {
+                end += 1;
+            }
+            starter = units[end - 1];
+            starter_offset = end - 1;
+            previous_input_class = 0;
+            cursor = end;
             continue;
         }
         // Kana are inert starters under the composed forms, so a run of them
@@ -6035,6 +6068,27 @@ test "UTF-16 NFC CJK fast path handles dakuten and block edges" {
         .{
             .input = &.{ 0x3094, 0x309b, 0x309c, 0x309d, 0x309e, 0x309f },
             .expected = &.{ 0x3094, 0x309b, 0x309c, 0x309d, 0x309e, 0x309f },
+        },
+        // Hangul runs span syllables, spaces, and ASCII punctuation.
+        .{
+            .input = &.{ 0xac00, 0xb098, 0xb2e4 },
+            .expected = &.{ 0xac00, 0xb098, 0xb2e4 },
+        },
+        .{
+            .input = &.{ 0xac00, ' ', 0xb098, '.', 'A' },
+            .expected = &.{ 0xac00, ' ', 0xb098, '.', 'A' },
+        },
+        // A trailing jamo T still composes with the preceding LV syllable.
+        .{ .input = &.{ 0xac00, 0x11a8 }, .expected = &.{0xac01} },
+        // A mark after ASCII still composes with the ASCII starter.
+        .{
+            .input = &.{ 0xac00, ' ', 'A', 0x0301 },
+            .expected = &.{ 0xac00, ' ', 0x00c1 },
+        },
+        // A mark after a space orders against the space, not the syllable.
+        .{
+            .input = &.{ 0xac00, ' ', 0x0301 },
+            .expected = &.{ 0xac00, ' ', 0x0301 },
         },
     };
     for (cases) |case| {
