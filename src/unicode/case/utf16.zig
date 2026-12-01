@@ -286,6 +286,12 @@ test "UTF-16 mappings match the UTF-8 entry points" {
         "\u{1e921}\u{1e922}",
         "\u{1100}\u{1161}\u{11a8}",
         "\u{03a3}\u{03bf}\u{03c6}\u{03bf}\u{03c2}",
+        // Mixed scripts and supplementary scalars exercise the identity
+        // run scan between interesting scalars.
+        "Hello, \u{4e16}\u{754c}! caf\u{00e9} na\u{00ef}ve Stra\u{00df}e " ++
+            "\u{1f600}\u{1f469}\u{200d}\u{1f4bb} e\u{0301}\u{0323} " ++
+            "\u{05e9}\u{05dc}\u{05d5}\u{05dd} \u{0645}\u{0631}\u{062d}\u{0628}\u{0627} " ++
+            "\u{0915}\u{094d}\u{0937}\u{093f} text.\n",
     };
     const case_root = @import("root.zig");
     for (cases) |text| {

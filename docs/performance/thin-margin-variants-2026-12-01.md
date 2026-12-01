@@ -350,3 +350,31 @@ for the one- to six-scalar ASCII runs between accented letters.
   `noinline` to stabilize the root rows left the root rows level and
   gave back two to five percent on the tailored rows, so the normalizer
   stays inline for the root path.
+
+## Eighth pass: case fold and single-byte probes
+
+After the re-profile the thinnest same-contract rows are case fold mixed
+(utf16) 1.47x, UCA sort key Swedish (reuse) 1.52x, and Arabic shaping
+(utf16 into) 1.55x. This pass added focused case and accents benchmarks
+and probed those rows.
+
+### Rejected
+
+- **Page-level fold-identity skip.** A 256-entry page table was meant to
+  let the UTF-16 fold run scan skip a whole page with one test. The
+  prototype produced an eightfold "speedup" by copying the rest of the
+  string verbatim: page numbers come from scalar values, not buffer
+  positions, so consecutive units do not share a page. The design is
+  invalid, not merely slow. The mixed-script text was added to the
+  UTF-16 case test so the run scan is covered by conformance.
+- **Vector-window ASCII copy in the single-byte encoder.** Replacing the
+  short-run `@memcpy` with one sixteen-byte window measured parity on
+  the allocating row and twelve percent slower on the caller-buffer row.
+- **Smaller `latin_nfd` table.** Packing the parts as three `u16`
+  scalars (eight bytes per entry instead of twenty) measured -5.8% on
+  the focused Swedish row but +4.5% on the full-suite Swedish (reuse)
+  row, so the layout effect outweighs the smaller footprint.
+- **Case fold identity-run copies.** A sixteen-byte vector window for
+  short identity runs measured sixty percent slower on both the fold
+  and lower rows in the focused binary; a scalar map for runs of four
+  or fewer was level. The existing `appendSlice` copy stays.

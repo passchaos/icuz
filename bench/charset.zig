@@ -25,6 +25,7 @@ fn report(name: []const u8, bytes: usize, nanos: u64) void {
 }
 
 const japanese_text = "こんにちは世界。日本語の文字コード変換。" ** 8;
+const accents_text = "café naïve Straße Ångström Böttger Überlingen ÄÖÜ äöü " ** 8;
 const chinese_text = "中华人民共和国中文编码转换基准测试。" ** 8;
 const korean_text = "안녕하세요 세계 한국어 인코딩 변환 " ** 8;
 
@@ -128,6 +129,22 @@ pub fn main(init: std.process.Init.Minimal) !void {
         defer allocator.free(gbk);
         benchConvert("GBK -> UTF-8 Chinese", gbk, .gbk, .utf8, allocator);
         benchConvertInto("GBK -> UTF-8 Chinese (into)", gbk, .gbk, .utf8, allocator);
+    }
+    if (filter.len == 0 or std.mem.eql(u8, filter, "accents")) {
+        benchConvert(
+            "UTF-8 -> windows-1252 accents",
+            accents_text,
+            .utf8,
+            .windows_1252,
+            allocator,
+        );
+        benchConvertInto(
+            "UTF-8 -> windows-1252 accents (into)",
+            accents_text,
+            .utf8,
+            .windows_1252,
+            allocator,
+        );
     }
     if (filter.len == 0 or std.mem.eql(u8, filter, "euc_kr")) {
         benchConvert(

@@ -153,6 +153,28 @@ pub fn build(b: *std.Build) void {
     b.step("bench-charset-build", "Build the focused charset benchmark")
         .dependOn(&b.addInstallArtifact(charset_bench, .{}).step);
 
+    const case_bench = b.addExecutable(.{
+        .name = "icuz-case-bench",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("bench/case.zig"),
+            .target = target,
+            .optimize = .ReleaseFast,
+            .link_libc = true,
+            .imports = &.{
+                .{ .name = "icuz", .module = bench_icuz },
+            },
+        }),
+    });
+    const run_case_bench = b.addRunArtifact(case_bench);
+    if (b.args) |args| run_case_bench.addArgs(args);
+    const case_bench_step = b.step(
+        "bench-case",
+        "Run focused UTF-16 case mapping microbenchmarks",
+    );
+    case_bench_step.dependOn(&run_case_bench.step);
+    b.step("bench-case-build", "Build the focused case benchmark")
+        .dependOn(&b.addInstallArtifact(case_bench, .{}).step);
+
     const utf8_bench = b.addExecutable(.{
         .name = "icuz-utf8-bench",
         .root_module = b.createModule(.{
