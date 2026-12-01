@@ -113,3 +113,25 @@ larger algorithmic change exists.
 - The shape and collation profiles were taken with `perf record` at
   20 kHz on the focused binaries; the sparse profile uses the same
   event on the reuse-only driver.
+
+## Second pass: sort-key and sparse variants
+
+- **Unified NFD tracker in the UTF-16 sort key decode.** Tracking the
+  NFD answer for every leading scalar (inert run, decomposable, or
+  combining sequence) replaced the full `isNormalizedCodepoints` scan
+  for non-CJK-leading text, but measured 2% slower on UCA mixed
+  (utf16) and 5% slower on Swedish: the tracker's per-scalar checks
+  serialize with the decode, while the separate scan runs as a tight
+  loop. The committed CJK-gated variant only checks CJK-leading text
+  and keeps the plain decode loop for the rest.
+- **Flat `bmpInert` bitmap in the code-point normalization run scan.**
+  Replacing the page-slot inert test with the flat bitmap measured
+  2-4% slower across the sort-key rows. The all-inert pages return
+  from the page lookup after one load, so the bitmap's shift-and-test
+  does not win and its 8 KiB table adds cache pressure.
+- **`sparseRun` continuing through bursts.** Removing the
+  `count < 32` return let `sparseRun` keep the whole buffer instead of
+  handing each burst back to `general`, but the dense-to-sparse reuse
+  rows regressed about 5%: `general`'s vectorized two/three/four-byte
+  burst checks are faster than the scalar burst path even when the
+  burst widths are mixed.
