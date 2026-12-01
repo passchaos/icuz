@@ -135,3 +135,25 @@ larger algorithmic change exists.
   rows regressed about 5%: `general`'s vectorized two/three/four-byte
   burst checks are faster than the scalar burst path even when the
   burst widths are mixed.
+
+## Third pass: sort-key and shaping refinements
+
+- **Leading-sample NFD proof in the UTF-16 sort key decode.** Sampling
+  the first sixteen decoded scalars for a canonical decomposition
+  (`quickCheck(.nfd) == .no`) proves the text is not NFD and skips the
+  full `isNormalizedCodepoints` scan. Measured about 1% on UCA mixed
+  (utf16): the scan is already cheap because only the few non-inert
+  scalars reach the quick check, and the sample's table lookups cost
+  nearly as much.
+- **Vector widening in the UTF-16 sort key decode.** Widening eight
+  non-surrogate units at a time with a vector store, resuming the
+  iterator at the first surrogate window, measured 1% slower on the
+  focused sort-key harness. The scalar iterator is not the bottleneck
+  and the per-window surrogate probe offsets the wider copy.
+- **Deferred compaction for the reversed UTF-16 encoder.** Counting the
+  lam-alef sentinels in the shaping loop, skipping the compaction pass,
+  and skipping the sentinels in the reversed encoder measured 10-15%
+  slower despite removing a vector pass. The per-scalar sentinel branch
+  and the runtime deferral condition cost more than the pass, and a
+  prototype that merely skipped the compaction without skipping the
+  sentinels showed only a noisy 2-5%.
