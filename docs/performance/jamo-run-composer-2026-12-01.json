@@ -1,0 +1,2103 @@
+{
+ "date": "2026-12-01",
+ "cpu": 4,
+ "harness": {
+  "icuz": "zig build bench-build (ReleaseFast, unstripped); taskset -c 4",
+  "icu": "g++ 13 -O2 -std=c++17, ICU 78.3 conda-forge h33c6efd_0; taskset -c 4",
+  "order": "rounds 1-3 head then current; rounds 4-6 current then head",
+  "note": "Six alternating icuz rounds and three ICU rounds; per-row minimum across rounds. Both icuz binaries were built from the same worktree and build.zig; only src/unicode/normalization/root.zig differs (b2583e1 vs the composeJamoRun worktree)."
+ },
+ "baseline_commit": "b2583e1",
+ "change": "compose Hangul jamo runs through an out-of-line helper that reserves output capacity once",
+ "icuz": {
+  "head": [
+   {
+    "NFC_Quick_Check": {
+     "value": 0.414,
+     "unit": "ns/op"
+    },
+    "isNormalized ASCII": {
+     "value": 0.037,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.411,
+     "unit": "ns/B"
+    },
+    "NFC ASCII": {
+     "value": 0.057,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese": {
+     "value": 0.188,
+     "unit": "ns/B"
+    },
+    "NFC Chinese": {
+     "value": 0.212,
+     "unit": "ns/B"
+    },
+    "isNormalized Georgian": {
+     "value": 0.231,
+     "unit": "ns/B"
+    },
+    "NFC Georgian": {
+     "value": 0.239,
+     "unit": "ns/B"
+    },
+    "NFC Georgian (utf16 reuse)": {
+     "value": 0.171,
+     "unit": "ns/B"
+    },
+    "NFC Hebrew (utf16 reuse)": {
+     "value": 0.389,
+     "unit": "ns/B"
+    },
+    "NFC Arabic (utf16 reuse)": {
+     "value": 0.226,
+     "unit": "ns/B"
+    },
+    "NFC Devanagari (utf16 reuse)": {
+     "value": 0.26,
+     "unit": "ns/B"
+    },
+    "NFC Thai (utf16 reuse)": {
+     "value": 0.296,
+     "unit": "ns/B"
+    },
+    "NFC Amharic (utf16 reuse)": {
+     "value": 0.248,
+     "unit": "ns/B"
+    },
+    "NFC Korean": {
+     "value": 0.61,
+     "unit": "ns/B"
+    },
+    "NFC Korean (reuse)": {
+     "value": 0.632,
+     "unit": "ns/B"
+    },
+    "NFC Korean (utf16 reuse)": {
+     "value": 0.4,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.082,
+     "unit": "ns/B"
+    },
+    "NFC mixed (reuse)": {
+     "value": 0.98,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (reuse)": {
+     "value": 0.22,
+     "unit": "ns/B"
+    },
+    "NFC precomposed": {
+     "value": 0.574,
+     "unit": "ns/B"
+    },
+    "NFC e+marks": {
+     "value": 4.563,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (reuse)": {
+     "value": 4.472,
+     "unit": "ns/B"
+    },
+    "NFC Japanese": {
+     "value": 0.38,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (reuse)": {
+     "value": 0.322,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16 reuse)": {
+     "value": 0.415,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.158,
+     "unit": "ns/B"
+    },
+    "NFC jamo (reuse)": {
+     "value": 1.039,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16 reuse)": {
+     "value": 0.897,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16)": {
+     "value": 1.038,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16)": {
+     "value": 0.415,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (utf16 reuse)": {
+     "value": 4.307,
+     "unit": "ns/B"
+    },
+    "NFC jamo (utf16 reuse)": {
+     "value": 0.809,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (utf16 reuse)": {
+     "value": 0.192,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed (utf16)": {
+     "value": 0.293,
+     "unit": "ns/B"
+    },
+    "isNormalized e+marks (utf16)": {
+     "value": 0.164,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese (utf16)": {
+     "value": 0.15,
+     "unit": "ns/B"
+    },
+    "NFC mixed codepoints": {
+     "value": 2.875,
+     "unit": "ns/B"
+    }
+   },
+   {
+    "NFC_Quick_Check": {
+     "value": 0.414,
+     "unit": "ns/op"
+    },
+    "isNormalized ASCII": {
+     "value": 0.052,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.412,
+     "unit": "ns/B"
+    },
+    "NFC ASCII": {
+     "value": 0.058,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese": {
+     "value": 0.191,
+     "unit": "ns/B"
+    },
+    "NFC Chinese": {
+     "value": 0.211,
+     "unit": "ns/B"
+    },
+    "isNormalized Georgian": {
+     "value": 0.232,
+     "unit": "ns/B"
+    },
+    "NFC Georgian": {
+     "value": 0.239,
+     "unit": "ns/B"
+    },
+    "NFC Georgian (utf16 reuse)": {
+     "value": 0.166,
+     "unit": "ns/B"
+    },
+    "NFC Hebrew (utf16 reuse)": {
+     "value": 0.382,
+     "unit": "ns/B"
+    },
+    "NFC Arabic (utf16 reuse)": {
+     "value": 0.225,
+     "unit": "ns/B"
+    },
+    "NFC Devanagari (utf16 reuse)": {
+     "value": 0.261,
+     "unit": "ns/B"
+    },
+    "NFC Thai (utf16 reuse)": {
+     "value": 0.272,
+     "unit": "ns/B"
+    },
+    "NFC Amharic (utf16 reuse)": {
+     "value": 0.247,
+     "unit": "ns/B"
+    },
+    "NFC Korean": {
+     "value": 0.617,
+     "unit": "ns/B"
+    },
+    "NFC Korean (reuse)": {
+     "value": 0.637,
+     "unit": "ns/B"
+    },
+    "NFC Korean (utf16 reuse)": {
+     "value": 0.42,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.104,
+     "unit": "ns/B"
+    },
+    "NFC mixed (reuse)": {
+     "value": 1.011,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (reuse)": {
+     "value": 0.226,
+     "unit": "ns/B"
+    },
+    "NFC precomposed": {
+     "value": 0.574,
+     "unit": "ns/B"
+    },
+    "NFC e+marks": {
+     "value": 4.519,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (reuse)": {
+     "value": 4.489,
+     "unit": "ns/B"
+    },
+    "NFC Japanese": {
+     "value": 0.316,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (reuse)": {
+     "value": 0.322,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16 reuse)": {
+     "value": 0.422,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.155,
+     "unit": "ns/B"
+    },
+    "NFC jamo (reuse)": {
+     "value": 1.049,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16 reuse)": {
+     "value": 0.918,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16)": {
+     "value": 1.042,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16)": {
+     "value": 0.415,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (utf16 reuse)": {
+     "value": 4.306,
+     "unit": "ns/B"
+    },
+    "NFC jamo (utf16 reuse)": {
+     "value": 0.818,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (utf16 reuse)": {
+     "value": 0.189,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed (utf16)": {
+     "value": 0.3,
+     "unit": "ns/B"
+    },
+    "isNormalized e+marks (utf16)": {
+     "value": 0.162,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese (utf16)": {
+     "value": 0.151,
+     "unit": "ns/B"
+    },
+    "NFC mixed codepoints": {
+     "value": 2.888,
+     "unit": "ns/B"
+    }
+   },
+   {
+    "NFC_Quick_Check": {
+     "value": 0.414,
+     "unit": "ns/op"
+    },
+    "isNormalized ASCII": {
+     "value": 0.037,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.412,
+     "unit": "ns/B"
+    },
+    "NFC ASCII": {
+     "value": 0.059,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese": {
+     "value": 0.186,
+     "unit": "ns/B"
+    },
+    "NFC Chinese": {
+     "value": 0.224,
+     "unit": "ns/B"
+    },
+    "isNormalized Georgian": {
+     "value": 0.231,
+     "unit": "ns/B"
+    },
+    "NFC Georgian": {
+     "value": 0.24,
+     "unit": "ns/B"
+    },
+    "NFC Georgian (utf16 reuse)": {
+     "value": 0.167,
+     "unit": "ns/B"
+    },
+    "NFC Hebrew (utf16 reuse)": {
+     "value": 0.382,
+     "unit": "ns/B"
+    },
+    "NFC Arabic (utf16 reuse)": {
+     "value": 0.225,
+     "unit": "ns/B"
+    },
+    "NFC Devanagari (utf16 reuse)": {
+     "value": 0.262,
+     "unit": "ns/B"
+    },
+    "NFC Thai (utf16 reuse)": {
+     "value": 0.296,
+     "unit": "ns/B"
+    },
+    "NFC Amharic (utf16 reuse)": {
+     "value": 0.249,
+     "unit": "ns/B"
+    },
+    "NFC Korean": {
+     "value": 0.626,
+     "unit": "ns/B"
+    },
+    "NFC Korean (reuse)": {
+     "value": 0.638,
+     "unit": "ns/B"
+    },
+    "NFC Korean (utf16 reuse)": {
+     "value": 0.404,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.088,
+     "unit": "ns/B"
+    },
+    "NFC mixed (reuse)": {
+     "value": 0.983,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (reuse)": {
+     "value": 0.22,
+     "unit": "ns/B"
+    },
+    "NFC precomposed": {
+     "value": 0.587,
+     "unit": "ns/B"
+    },
+    "NFC e+marks": {
+     "value": 4.53,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (reuse)": {
+     "value": 4.434,
+     "unit": "ns/B"
+    },
+    "NFC Japanese": {
+     "value": 0.332,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (reuse)": {
+     "value": 0.337,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16 reuse)": {
+     "value": 0.422,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.141,
+     "unit": "ns/B"
+    },
+    "NFC jamo (reuse)": {
+     "value": 1.045,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16 reuse)": {
+     "value": 0.913,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16)": {
+     "value": 1.049,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16)": {
+     "value": 0.417,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (utf16 reuse)": {
+     "value": 4.298,
+     "unit": "ns/B"
+    },
+    "NFC jamo (utf16 reuse)": {
+     "value": 0.808,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (utf16 reuse)": {
+     "value": 0.183,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed (utf16)": {
+     "value": 0.29,
+     "unit": "ns/B"
+    },
+    "isNormalized e+marks (utf16)": {
+     "value": 0.167,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese (utf16)": {
+     "value": 0.151,
+     "unit": "ns/B"
+    },
+    "NFC mixed codepoints": {
+     "value": 2.88,
+     "unit": "ns/B"
+    }
+   },
+   {
+    "NFC_Quick_Check": {
+     "value": 0.414,
+     "unit": "ns/op"
+    },
+    "isNormalized ASCII": {
+     "value": 0.045,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.411,
+     "unit": "ns/B"
+    },
+    "NFC ASCII": {
+     "value": 0.056,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese": {
+     "value": 0.189,
+     "unit": "ns/B"
+    },
+    "NFC Chinese": {
+     "value": 0.211,
+     "unit": "ns/B"
+    },
+    "isNormalized Georgian": {
+     "value": 0.231,
+     "unit": "ns/B"
+    },
+    "NFC Georgian": {
+     "value": 0.239,
+     "unit": "ns/B"
+    },
+    "NFC Georgian (utf16 reuse)": {
+     "value": 0.194,
+     "unit": "ns/B"
+    },
+    "NFC Hebrew (utf16 reuse)": {
+     "value": 0.439,
+     "unit": "ns/B"
+    },
+    "NFC Arabic (utf16 reuse)": {
+     "value": 0.242,
+     "unit": "ns/B"
+    },
+    "NFC Devanagari (utf16 reuse)": {
+     "value": 0.283,
+     "unit": "ns/B"
+    },
+    "NFC Thai (utf16 reuse)": {
+     "value": 0.316,
+     "unit": "ns/B"
+    },
+    "NFC Amharic (utf16 reuse)": {
+     "value": 0.265,
+     "unit": "ns/B"
+    },
+    "NFC Korean": {
+     "value": 0.633,
+     "unit": "ns/B"
+    },
+    "NFC Korean (reuse)": {
+     "value": 0.648,
+     "unit": "ns/B"
+    },
+    "NFC Korean (utf16 reuse)": {
+     "value": 0.416,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.112,
+     "unit": "ns/B"
+    },
+    "NFC mixed (reuse)": {
+     "value": 0.988,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (reuse)": {
+     "value": 0.229,
+     "unit": "ns/B"
+    },
+    "NFC precomposed": {
+     "value": 0.589,
+     "unit": "ns/B"
+    },
+    "NFC e+marks": {
+     "value": 4.644,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (reuse)": {
+     "value": 4.443,
+     "unit": "ns/B"
+    },
+    "NFC Japanese": {
+     "value": 0.351,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (reuse)": {
+     "value": 0.347,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16 reuse)": {
+     "value": 0.417,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.158,
+     "unit": "ns/B"
+    },
+    "NFC jamo (reuse)": {
+     "value": 1.019,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16 reuse)": {
+     "value": 0.932,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16)": {
+     "value": 1.035,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16)": {
+     "value": 0.408,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (utf16 reuse)": {
+     "value": 4.295,
+     "unit": "ns/B"
+    },
+    "NFC jamo (utf16 reuse)": {
+     "value": 0.811,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (utf16 reuse)": {
+     "value": 0.203,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed (utf16)": {
+     "value": 0.291,
+     "unit": "ns/B"
+    },
+    "isNormalized e+marks (utf16)": {
+     "value": 0.164,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese (utf16)": {
+     "value": 0.151,
+     "unit": "ns/B"
+    },
+    "NFC mixed codepoints": {
+     "value": 2.869,
+     "unit": "ns/B"
+    }
+   },
+   {
+    "NFC_Quick_Check": {
+     "value": 0.415,
+     "unit": "ns/op"
+    },
+    "isNormalized ASCII": {
+     "value": 0.037,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.412,
+     "unit": "ns/B"
+    },
+    "NFC ASCII": {
+     "value": 0.057,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese": {
+     "value": 0.191,
+     "unit": "ns/B"
+    },
+    "NFC Chinese": {
+     "value": 0.212,
+     "unit": "ns/B"
+    },
+    "isNormalized Georgian": {
+     "value": 0.231,
+     "unit": "ns/B"
+    },
+    "NFC Georgian": {
+     "value": 0.239,
+     "unit": "ns/B"
+    },
+    "NFC Georgian (utf16 reuse)": {
+     "value": 0.167,
+     "unit": "ns/B"
+    },
+    "NFC Hebrew (utf16 reuse)": {
+     "value": 0.378,
+     "unit": "ns/B"
+    },
+    "NFC Arabic (utf16 reuse)": {
+     "value": 0.225,
+     "unit": "ns/B"
+    },
+    "NFC Devanagari (utf16 reuse)": {
+     "value": 0.26,
+     "unit": "ns/B"
+    },
+    "NFC Thai (utf16 reuse)": {
+     "value": 0.296,
+     "unit": "ns/B"
+    },
+    "NFC Amharic (utf16 reuse)": {
+     "value": 0.247,
+     "unit": "ns/B"
+    },
+    "NFC Korean": {
+     "value": 0.616,
+     "unit": "ns/B"
+    },
+    "NFC Korean (reuse)": {
+     "value": 0.626,
+     "unit": "ns/B"
+    },
+    "NFC Korean (utf16 reuse)": {
+     "value": 0.404,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.09,
+     "unit": "ns/B"
+    },
+    "NFC mixed (reuse)": {
+     "value": 0.963,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (reuse)": {
+     "value": 0.219,
+     "unit": "ns/B"
+    },
+    "NFC precomposed": {
+     "value": 0.572,
+     "unit": "ns/B"
+    },
+    "NFC e+marks": {
+     "value": 4.503,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (reuse)": {
+     "value": 4.512,
+     "unit": "ns/B"
+    },
+    "NFC Japanese": {
+     "value": 0.338,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (reuse)": {
+     "value": 0.321,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16 reuse)": {
+     "value": 0.423,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.157,
+     "unit": "ns/B"
+    },
+    "NFC jamo (reuse)": {
+     "value": 0.949,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16 reuse)": {
+     "value": 0.913,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16)": {
+     "value": 1.065,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16)": {
+     "value": 0.416,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (utf16 reuse)": {
+     "value": 4.288,
+     "unit": "ns/B"
+    },
+    "NFC jamo (utf16 reuse)": {
+     "value": 0.821,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (utf16 reuse)": {
+     "value": 0.199,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed (utf16)": {
+     "value": 0.286,
+     "unit": "ns/B"
+    },
+    "isNormalized e+marks (utf16)": {
+     "value": 0.164,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese (utf16)": {
+     "value": 0.151,
+     "unit": "ns/B"
+    },
+    "NFC mixed codepoints": {
+     "value": 2.9,
+     "unit": "ns/B"
+    }
+   },
+   {
+    "NFC_Quick_Check": {
+     "value": 0.414,
+     "unit": "ns/op"
+    },
+    "isNormalized ASCII": {
+     "value": 0.045,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.412,
+     "unit": "ns/B"
+    },
+    "NFC ASCII": {
+     "value": 0.058,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese": {
+     "value": 0.209,
+     "unit": "ns/B"
+    },
+    "NFC Chinese": {
+     "value": 0.215,
+     "unit": "ns/B"
+    },
+    "isNormalized Georgian": {
+     "value": 0.231,
+     "unit": "ns/B"
+    },
+    "NFC Georgian": {
+     "value": 0.239,
+     "unit": "ns/B"
+    },
+    "NFC Georgian (utf16 reuse)": {
+     "value": 0.165,
+     "unit": "ns/B"
+    },
+    "NFC Hebrew (utf16 reuse)": {
+     "value": 0.383,
+     "unit": "ns/B"
+    },
+    "NFC Arabic (utf16 reuse)": {
+     "value": 0.219,
+     "unit": "ns/B"
+    },
+    "NFC Devanagari (utf16 reuse)": {
+     "value": 0.262,
+     "unit": "ns/B"
+    },
+    "NFC Thai (utf16 reuse)": {
+     "value": 0.294,
+     "unit": "ns/B"
+    },
+    "NFC Amharic (utf16 reuse)": {
+     "value": 0.253,
+     "unit": "ns/B"
+    },
+    "NFC Korean": {
+     "value": 0.624,
+     "unit": "ns/B"
+    },
+    "NFC Korean (reuse)": {
+     "value": 0.621,
+     "unit": "ns/B"
+    },
+    "NFC Korean (utf16 reuse)": {
+     "value": 0.401,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.106,
+     "unit": "ns/B"
+    },
+    "NFC mixed (reuse)": {
+     "value": 0.962,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (reuse)": {
+     "value": 0.219,
+     "unit": "ns/B"
+    },
+    "NFC precomposed": {
+     "value": 0.574,
+     "unit": "ns/B"
+    },
+    "NFC e+marks": {
+     "value": 4.498,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (reuse)": {
+     "value": 4.453,
+     "unit": "ns/B"
+    },
+    "NFC Japanese": {
+     "value": 0.323,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (reuse)": {
+     "value": 0.317,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16 reuse)": {
+     "value": 0.423,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.145,
+     "unit": "ns/B"
+    },
+    "NFC jamo (reuse)": {
+     "value": 0.909,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16 reuse)": {
+     "value": 0.907,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16)": {
+     "value": 1.085,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16)": {
+     "value": 0.407,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (utf16 reuse)": {
+     "value": 4.285,
+     "unit": "ns/B"
+    },
+    "NFC jamo (utf16 reuse)": {
+     "value": 0.831,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (utf16 reuse)": {
+     "value": 0.17,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed (utf16)": {
+     "value": 0.288,
+     "unit": "ns/B"
+    },
+    "isNormalized e+marks (utf16)": {
+     "value": 0.157,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese (utf16)": {
+     "value": 0.151,
+     "unit": "ns/B"
+    },
+    "NFC mixed codepoints": {
+     "value": 2.892,
+     "unit": "ns/B"
+    }
+   }
+  ],
+  "current": [
+   {
+    "NFC_Quick_Check": {
+     "value": 0.423,
+     "unit": "ns/op"
+    },
+    "isNormalized ASCII": {
+     "value": 0.037,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.411,
+     "unit": "ns/B"
+    },
+    "NFC ASCII": {
+     "value": 0.061,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese": {
+     "value": 0.193,
+     "unit": "ns/B"
+    },
+    "NFC Chinese": {
+     "value": 0.224,
+     "unit": "ns/B"
+    },
+    "isNormalized Georgian": {
+     "value": 0.231,
+     "unit": "ns/B"
+    },
+    "NFC Georgian": {
+     "value": 0.244,
+     "unit": "ns/B"
+    },
+    "NFC Georgian (utf16 reuse)": {
+     "value": 0.167,
+     "unit": "ns/B"
+    },
+    "NFC Hebrew (utf16 reuse)": {
+     "value": 0.391,
+     "unit": "ns/B"
+    },
+    "NFC Arabic (utf16 reuse)": {
+     "value": 0.21,
+     "unit": "ns/B"
+    },
+    "NFC Devanagari (utf16 reuse)": {
+     "value": 0.26,
+     "unit": "ns/B"
+    },
+    "NFC Thai (utf16 reuse)": {
+     "value": 0.293,
+     "unit": "ns/B"
+    },
+    "NFC Amharic (utf16 reuse)": {
+     "value": 0.252,
+     "unit": "ns/B"
+    },
+    "NFC Korean": {
+     "value": 0.622,
+     "unit": "ns/B"
+    },
+    "NFC Korean (reuse)": {
+     "value": 0.616,
+     "unit": "ns/B"
+    },
+    "NFC Korean (utf16 reuse)": {
+     "value": 0.406,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.125,
+     "unit": "ns/B"
+    },
+    "NFC mixed (reuse)": {
+     "value": 1.002,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (reuse)": {
+     "value": 0.224,
+     "unit": "ns/B"
+    },
+    "NFC precomposed": {
+     "value": 0.572,
+     "unit": "ns/B"
+    },
+    "NFC e+marks": {
+     "value": 4.72,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (reuse)": {
+     "value": 4.428,
+     "unit": "ns/B"
+    },
+    "NFC Japanese": {
+     "value": 0.342,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (reuse)": {
+     "value": 0.346,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16 reuse)": {
+     "value": 0.415,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.063,
+     "unit": "ns/B"
+    },
+    "NFC jamo (reuse)": {
+     "value": 0.826,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16 reuse)": {
+     "value": 0.891,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16)": {
+     "value": 1.049,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16)": {
+     "value": 0.417,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (utf16 reuse)": {
+     "value": 4.3,
+     "unit": "ns/B"
+    },
+    "NFC jamo (utf16 reuse)": {
+     "value": 0.809,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (utf16 reuse)": {
+     "value": 0.183,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed (utf16)": {
+     "value": 0.29,
+     "unit": "ns/B"
+    },
+    "isNormalized e+marks (utf16)": {
+     "value": 0.162,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese (utf16)": {
+     "value": 0.15,
+     "unit": "ns/B"
+    },
+    "NFC mixed codepoints": {
+     "value": 2.913,
+     "unit": "ns/B"
+    }
+   },
+   {
+    "NFC_Quick_Check": {
+     "value": 0.414,
+     "unit": "ns/op"
+    },
+    "isNormalized ASCII": {
+     "value": 0.045,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.412,
+     "unit": "ns/B"
+    },
+    "NFC ASCII": {
+     "value": 0.063,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese": {
+     "value": 0.193,
+     "unit": "ns/B"
+    },
+    "NFC Chinese": {
+     "value": 0.215,
+     "unit": "ns/B"
+    },
+    "isNormalized Georgian": {
+     "value": 0.237,
+     "unit": "ns/B"
+    },
+    "NFC Georgian": {
+     "value": 0.242,
+     "unit": "ns/B"
+    },
+    "NFC Georgian (utf16 reuse)": {
+     "value": 0.165,
+     "unit": "ns/B"
+    },
+    "NFC Hebrew (utf16 reuse)": {
+     "value": 0.381,
+     "unit": "ns/B"
+    },
+    "NFC Arabic (utf16 reuse)": {
+     "value": 0.219,
+     "unit": "ns/B"
+    },
+    "NFC Devanagari (utf16 reuse)": {
+     "value": 0.262,
+     "unit": "ns/B"
+    },
+    "NFC Thai (utf16 reuse)": {
+     "value": 0.298,
+     "unit": "ns/B"
+    },
+    "NFC Amharic (utf16 reuse)": {
+     "value": 0.251,
+     "unit": "ns/B"
+    },
+    "NFC Korean": {
+     "value": 0.608,
+     "unit": "ns/B"
+    },
+    "NFC Korean (reuse)": {
+     "value": 0.618,
+     "unit": "ns/B"
+    },
+    "NFC Korean (utf16 reuse)": {
+     "value": 0.404,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.107,
+     "unit": "ns/B"
+    },
+    "NFC mixed (reuse)": {
+     "value": 1.003,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (reuse)": {
+     "value": 0.217,
+     "unit": "ns/B"
+    },
+    "NFC precomposed": {
+     "value": 0.572,
+     "unit": "ns/B"
+    },
+    "NFC e+marks": {
+     "value": 4.667,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (reuse)": {
+     "value": 4.518,
+     "unit": "ns/B"
+    },
+    "NFC Japanese": {
+     "value": 0.311,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (reuse)": {
+     "value": 0.326,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16 reuse)": {
+     "value": 0.414,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.071,
+     "unit": "ns/B"
+    },
+    "NFC jamo (reuse)": {
+     "value": 0.826,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16 reuse)": {
+     "value": 0.889,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16)": {
+     "value": 1.043,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16)": {
+     "value": 0.41,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (utf16 reuse)": {
+     "value": 4.313,
+     "unit": "ns/B"
+    },
+    "NFC jamo (utf16 reuse)": {
+     "value": 0.834,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (utf16 reuse)": {
+     "value": 0.193,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed (utf16)": {
+     "value": 0.3,
+     "unit": "ns/B"
+    },
+    "isNormalized e+marks (utf16)": {
+     "value": 0.162,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese (utf16)": {
+     "value": 0.143,
+     "unit": "ns/B"
+    },
+    "NFC mixed codepoints": {
+     "value": 2.907,
+     "unit": "ns/B"
+    }
+   },
+   {
+    "NFC_Quick_Check": {
+     "value": 0.414,
+     "unit": "ns/op"
+    },
+    "isNormalized ASCII": {
+     "value": 0.037,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.411,
+     "unit": "ns/B"
+    },
+    "NFC ASCII": {
+     "value": 0.061,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese": {
+     "value": 0.187,
+     "unit": "ns/B"
+    },
+    "NFC Chinese": {
+     "value": 0.217,
+     "unit": "ns/B"
+    },
+    "isNormalized Georgian": {
+     "value": 0.235,
+     "unit": "ns/B"
+    },
+    "NFC Georgian": {
+     "value": 0.242,
+     "unit": "ns/B"
+    },
+    "NFC Georgian (utf16 reuse)": {
+     "value": 0.167,
+     "unit": "ns/B"
+    },
+    "NFC Hebrew (utf16 reuse)": {
+     "value": 0.384,
+     "unit": "ns/B"
+    },
+    "NFC Arabic (utf16 reuse)": {
+     "value": 0.222,
+     "unit": "ns/B"
+    },
+    "NFC Devanagari (utf16 reuse)": {
+     "value": 0.26,
+     "unit": "ns/B"
+    },
+    "NFC Thai (utf16 reuse)": {
+     "value": 0.287,
+     "unit": "ns/B"
+    },
+    "NFC Amharic (utf16 reuse)": {
+     "value": 0.249,
+     "unit": "ns/B"
+    },
+    "NFC Korean": {
+     "value": 0.619,
+     "unit": "ns/B"
+    },
+    "NFC Korean (reuse)": {
+     "value": 0.61,
+     "unit": "ns/B"
+    },
+    "NFC Korean (utf16 reuse)": {
+     "value": 0.395,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.111,
+     "unit": "ns/B"
+    },
+    "NFC mixed (reuse)": {
+     "value": 1.009,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (reuse)": {
+     "value": 0.22,
+     "unit": "ns/B"
+    },
+    "NFC precomposed": {
+     "value": 0.573,
+     "unit": "ns/B"
+    },
+    "NFC e+marks": {
+     "value": 4.616,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (reuse)": {
+     "value": 4.544,
+     "unit": "ns/B"
+    },
+    "NFC Japanese": {
+     "value": 0.343,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (reuse)": {
+     "value": 0.352,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16 reuse)": {
+     "value": 0.432,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.067,
+     "unit": "ns/B"
+    },
+    "NFC jamo (reuse)": {
+     "value": 0.825,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16 reuse)": {
+     "value": 0.898,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16)": {
+     "value": 1.077,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16)": {
+     "value": 0.415,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (utf16 reuse)": {
+     "value": 4.315,
+     "unit": "ns/B"
+    },
+    "NFC jamo (utf16 reuse)": {
+     "value": 0.81,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (utf16 reuse)": {
+     "value": 0.198,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed (utf16)": {
+     "value": 0.286,
+     "unit": "ns/B"
+    },
+    "isNormalized e+marks (utf16)": {
+     "value": 0.162,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese (utf16)": {
+     "value": 0.15,
+     "unit": "ns/B"
+    },
+    "NFC mixed codepoints": {
+     "value": 2.875,
+     "unit": "ns/B"
+    }
+   },
+   {
+    "NFC_Quick_Check": {
+     "value": 0.414,
+     "unit": "ns/op"
+    },
+    "isNormalized ASCII": {
+     "value": 0.039,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.411,
+     "unit": "ns/B"
+    },
+    "NFC ASCII": {
+     "value": 0.063,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese": {
+     "value": 0.193,
+     "unit": "ns/B"
+    },
+    "NFC Chinese": {
+     "value": 0.218,
+     "unit": "ns/B"
+    },
+    "isNormalized Georgian": {
+     "value": 0.235,
+     "unit": "ns/B"
+    },
+    "NFC Georgian": {
+     "value": 0.242,
+     "unit": "ns/B"
+    },
+    "NFC Georgian (utf16 reuse)": {
+     "value": 0.167,
+     "unit": "ns/B"
+    },
+    "NFC Hebrew (utf16 reuse)": {
+     "value": 0.379,
+     "unit": "ns/B"
+    },
+    "NFC Arabic (utf16 reuse)": {
+     "value": 0.222,
+     "unit": "ns/B"
+    },
+    "NFC Devanagari (utf16 reuse)": {
+     "value": 0.262,
+     "unit": "ns/B"
+    },
+    "NFC Thai (utf16 reuse)": {
+     "value": 0.299,
+     "unit": "ns/B"
+    },
+    "NFC Amharic (utf16 reuse)": {
+     "value": 0.248,
+     "unit": "ns/B"
+    },
+    "NFC Korean": {
+     "value": 0.602,
+     "unit": "ns/B"
+    },
+    "NFC Korean (reuse)": {
+     "value": 0.618,
+     "unit": "ns/B"
+    },
+    "NFC Korean (utf16 reuse)": {
+     "value": 0.397,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.123,
+     "unit": "ns/B"
+    },
+    "NFC mixed (reuse)": {
+     "value": 1.0,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (reuse)": {
+     "value": 0.217,
+     "unit": "ns/B"
+    },
+    "NFC precomposed": {
+     "value": 0.574,
+     "unit": "ns/B"
+    },
+    "NFC e+marks": {
+     "value": 4.63,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (reuse)": {
+     "value": 4.592,
+     "unit": "ns/B"
+    },
+    "NFC Japanese": {
+     "value": 0.315,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (reuse)": {
+     "value": 0.33,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16 reuse)": {
+     "value": 0.419,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.064,
+     "unit": "ns/B"
+    },
+    "NFC jamo (reuse)": {
+     "value": 0.825,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16 reuse)": {
+     "value": 0.885,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16)": {
+     "value": 1.032,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16)": {
+     "value": 0.416,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (utf16 reuse)": {
+     "value": 4.362,
+     "unit": "ns/B"
+    },
+    "NFC jamo (utf16 reuse)": {
+     "value": 0.829,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (utf16 reuse)": {
+     "value": 0.189,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed (utf16)": {
+     "value": 0.302,
+     "unit": "ns/B"
+    },
+    "isNormalized e+marks (utf16)": {
+     "value": 0.162,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese (utf16)": {
+     "value": 0.15,
+     "unit": "ns/B"
+    },
+    "NFC mixed codepoints": {
+     "value": 2.906,
+     "unit": "ns/B"
+    }
+   },
+   {
+    "NFC_Quick_Check": {
+     "value": 0.418,
+     "unit": "ns/op"
+    },
+    "isNormalized ASCII": {
+     "value": 0.037,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.415,
+     "unit": "ns/B"
+    },
+    "NFC ASCII": {
+     "value": 0.063,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese": {
+     "value": 0.188,
+     "unit": "ns/B"
+    },
+    "NFC Chinese": {
+     "value": 0.216,
+     "unit": "ns/B"
+    },
+    "isNormalized Georgian": {
+     "value": 0.231,
+     "unit": "ns/B"
+    },
+    "NFC Georgian": {
+     "value": 0.242,
+     "unit": "ns/B"
+    },
+    "NFC Georgian (utf16 reuse)": {
+     "value": 0.167,
+     "unit": "ns/B"
+    },
+    "NFC Hebrew (utf16 reuse)": {
+     "value": 0.38,
+     "unit": "ns/B"
+    },
+    "NFC Arabic (utf16 reuse)": {
+     "value": 0.221,
+     "unit": "ns/B"
+    },
+    "NFC Devanagari (utf16 reuse)": {
+     "value": 0.262,
+     "unit": "ns/B"
+    },
+    "NFC Thai (utf16 reuse)": {
+     "value": 0.297,
+     "unit": "ns/B"
+    },
+    "NFC Amharic (utf16 reuse)": {
+     "value": 0.249,
+     "unit": "ns/B"
+    },
+    "NFC Korean": {
+     "value": 0.611,
+     "unit": "ns/B"
+    },
+    "NFC Korean (reuse)": {
+     "value": 0.613,
+     "unit": "ns/B"
+    },
+    "NFC Korean (utf16 reuse)": {
+     "value": 0.403,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.134,
+     "unit": "ns/B"
+    },
+    "NFC mixed (reuse)": {
+     "value": 1.008,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (reuse)": {
+     "value": 0.228,
+     "unit": "ns/B"
+    },
+    "NFC precomposed": {
+     "value": 0.573,
+     "unit": "ns/B"
+    },
+    "NFC e+marks": {
+     "value": 4.65,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (reuse)": {
+     "value": 4.612,
+     "unit": "ns/B"
+    },
+    "NFC Japanese": {
+     "value": 0.309,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (reuse)": {
+     "value": 0.32,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16 reuse)": {
+     "value": 0.429,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.064,
+     "unit": "ns/B"
+    },
+    "NFC jamo (reuse)": {
+     "value": 0.825,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16 reuse)": {
+     "value": 0.913,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16)": {
+     "value": 1.067,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16)": {
+     "value": 0.43,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (utf16 reuse)": {
+     "value": 4.299,
+     "unit": "ns/B"
+    },
+    "NFC jamo (utf16 reuse)": {
+     "value": 0.849,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (utf16 reuse)": {
+     "value": 0.2,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed (utf16)": {
+     "value": 0.296,
+     "unit": "ns/B"
+    },
+    "isNormalized e+marks (utf16)": {
+     "value": 0.164,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese (utf16)": {
+     "value": 0.151,
+     "unit": "ns/B"
+    },
+    "NFC mixed codepoints": {
+     "value": 2.887,
+     "unit": "ns/B"
+    }
+   },
+   {
+    "NFC_Quick_Check": {
+     "value": 0.414,
+     "unit": "ns/op"
+    },
+    "isNormalized ASCII": {
+     "value": 0.045,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.411,
+     "unit": "ns/B"
+    },
+    "NFC ASCII": {
+     "value": 0.063,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese": {
+     "value": 0.219,
+     "unit": "ns/B"
+    },
+    "NFC Chinese": {
+     "value": 0.217,
+     "unit": "ns/B"
+    },
+    "isNormalized Georgian": {
+     "value": 0.231,
+     "unit": "ns/B"
+    },
+    "NFC Georgian": {
+     "value": 0.242,
+     "unit": "ns/B"
+    },
+    "NFC Georgian (utf16 reuse)": {
+     "value": 0.166,
+     "unit": "ns/B"
+    },
+    "NFC Hebrew (utf16 reuse)": {
+     "value": 0.377,
+     "unit": "ns/B"
+    },
+    "NFC Arabic (utf16 reuse)": {
+     "value": 0.225,
+     "unit": "ns/B"
+    },
+    "NFC Devanagari (utf16 reuse)": {
+     "value": 0.26,
+     "unit": "ns/B"
+    },
+    "NFC Thai (utf16 reuse)": {
+     "value": 0.317,
+     "unit": "ns/B"
+    },
+    "NFC Amharic (utf16 reuse)": {
+     "value": 0.248,
+     "unit": "ns/B"
+    },
+    "NFC Korean": {
+     "value": 0.612,
+     "unit": "ns/B"
+    },
+    "NFC Korean (reuse)": {
+     "value": 0.615,
+     "unit": "ns/B"
+    },
+    "NFC Korean (utf16 reuse)": {
+     "value": 0.401,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.131,
+     "unit": "ns/B"
+    },
+    "NFC mixed (reuse)": {
+     "value": 1.024,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (reuse)": {
+     "value": 0.219,
+     "unit": "ns/B"
+    },
+    "NFC precomposed": {
+     "value": 0.573,
+     "unit": "ns/B"
+    },
+    "NFC e+marks": {
+     "value": 4.547,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (reuse)": {
+     "value": 4.555,
+     "unit": "ns/B"
+    },
+    "NFC Japanese": {
+     "value": 0.313,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (reuse)": {
+     "value": 0.323,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16 reuse)": {
+     "value": 0.41,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.068,
+     "unit": "ns/B"
+    },
+    "NFC jamo (reuse)": {
+     "value": 0.827,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16 reuse)": {
+     "value": 0.913,
+     "unit": "ns/B"
+    },
+    "NFC mixed (utf16)": {
+     "value": 1.076,
+     "unit": "ns/B"
+    },
+    "NFC Japanese (utf16)": {
+     "value": 0.418,
+     "unit": "ns/B"
+    },
+    "NFC e+marks (utf16 reuse)": {
+     "value": 4.291,
+     "unit": "ns/B"
+    },
+    "NFC jamo (utf16 reuse)": {
+     "value": 0.847,
+     "unit": "ns/B"
+    },
+    "NFC Chinese (utf16 reuse)": {
+     "value": 0.189,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed (utf16)": {
+     "value": 0.281,
+     "unit": "ns/B"
+    },
+    "isNormalized e+marks (utf16)": {
+     "value": 0.159,
+     "unit": "ns/B"
+    },
+    "isNormalized Chinese (utf16)": {
+     "value": 0.15,
+     "unit": "ns/B"
+    },
+    "NFC mixed codepoints": {
+     "value": 2.882,
+     "unit": "ns/B"
+    }
+   }
+  ],
+  "head_binary_sha256": "3f857abc979893b3f7b7488fa0ab86d6d56bea5eda3331d2c0ab626be2526e69",
+  "current_binary_sha256": "28ec8412a69a79449f03a25e43337f0bb6b37a88d0ccc9a0745b924f663c4ce2",
+  "head_binary_bytes": 86462600,
+  "current_binary_bytes": 86455144
+ },
+ "icu78": {
+  "version": "78.3",
+  "package": "/home/passchaos/.cache/rattler/cache/bld/pkgs/icu-78.3-h33c6efd_0",
+  "rounds": [
+   {
+    "NFC ascii": {
+     "value": 0.508,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.344,
+     "unit": "ns/B"
+    },
+    "NFC chinese_long": {
+     "value": 0.389,
+     "unit": "ns/B"
+    },
+    "NFC e_marks": {
+     "value": 9.012,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.108,
+     "unit": "ns/B"
+    },
+    "NFC japanese": {
+     "value": 0.382,
+     "unit": "ns/B"
+    },
+    "NFC georgian": {
+     "value": 0.393,
+     "unit": "ns/B"
+    },
+    "NFC thai": {
+     "value": 0.534,
+     "unit": "ns/B"
+    },
+    "NFC hebrew": {
+     "value": 0.663,
+     "unit": "ns/B"
+    },
+    "NFC arabic": {
+     "value": 0.569,
+     "unit": "ns/B"
+    },
+    "NFC devanagari": {
+     "value": 0.519,
+     "unit": "ns/B"
+    },
+    "NFC amharic": {
+     "value": 0.546,
+     "unit": "ns/B"
+    },
+    "NFC korean": {
+     "value": 0.491,
+     "unit": "ns/B"
+    },
+    "isNormalized ascii": {
+     "value": 0.409,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.864,
+     "unit": "ns/B"
+    },
+    "isNormalized chinese": {
+     "value": 0.477,
+     "unit": "ns/B"
+    },
+    "isNormalized georgian": {
+     "value": 0.351,
+     "unit": "ns/B"
+    }
+   },
+   {
+    "NFC ascii": {
+     "value": 0.504,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.359,
+     "unit": "ns/B"
+    },
+    "NFC chinese_long": {
+     "value": 0.388,
+     "unit": "ns/B"
+    },
+    "NFC e_marks": {
+     "value": 8.929,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.096,
+     "unit": "ns/B"
+    },
+    "NFC japanese": {
+     "value": 0.375,
+     "unit": "ns/B"
+    },
+    "NFC georgian": {
+     "value": 0.394,
+     "unit": "ns/B"
+    },
+    "NFC thai": {
+     "value": 0.541,
+     "unit": "ns/B"
+    },
+    "NFC hebrew": {
+     "value": 0.659,
+     "unit": "ns/B"
+    },
+    "NFC arabic": {
+     "value": 0.569,
+     "unit": "ns/B"
+    },
+    "NFC devanagari": {
+     "value": 0.507,
+     "unit": "ns/B"
+    },
+    "NFC amharic": {
+     "value": 0.535,
+     "unit": "ns/B"
+    },
+    "NFC korean": {
+     "value": 0.473,
+     "unit": "ns/B"
+    },
+    "isNormalized ascii": {
+     "value": 0.404,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.829,
+     "unit": "ns/B"
+    },
+    "isNormalized chinese": {
+     "value": 0.481,
+     "unit": "ns/B"
+    },
+    "isNormalized georgian": {
+     "value": 0.366,
+     "unit": "ns/B"
+    }
+   },
+   {
+    "NFC ascii": {
+     "value": 0.493,
+     "unit": "ns/B"
+    },
+    "NFC mixed": {
+     "value": 1.351,
+     "unit": "ns/B"
+    },
+    "NFC chinese_long": {
+     "value": 0.389,
+     "unit": "ns/B"
+    },
+    "NFC e_marks": {
+     "value": 8.945,
+     "unit": "ns/B"
+    },
+    "NFC jamo": {
+     "value": 1.13,
+     "unit": "ns/B"
+    },
+    "NFC japanese": {
+     "value": 0.375,
+     "unit": "ns/B"
+    },
+    "NFC georgian": {
+     "value": 0.395,
+     "unit": "ns/B"
+    },
+    "NFC thai": {
+     "value": 0.536,
+     "unit": "ns/B"
+    },
+    "NFC hebrew": {
+     "value": 0.622,
+     "unit": "ns/B"
+    },
+    "NFC arabic": {
+     "value": 0.551,
+     "unit": "ns/B"
+    },
+    "NFC devanagari": {
+     "value": 0.521,
+     "unit": "ns/B"
+    },
+    "NFC amharic": {
+     "value": 0.486,
+     "unit": "ns/B"
+    },
+    "NFC korean": {
+     "value": 0.503,
+     "unit": "ns/B"
+    },
+    "isNormalized ascii": {
+     "value": 0.41,
+     "unit": "ns/B"
+    },
+    "isNormalized mixed": {
+     "value": 0.842,
+     "unit": "ns/B"
+    },
+    "isNormalized chinese": {
+     "value": 0.473,
+     "unit": "ns/B"
+    },
+    "isNormalized georgian": {
+     "value": 0.352,
+     "unit": "ns/B"
+    }
+   }
+  ]
+ },
+ "logs_sha256": {
+  "full-head-1.txt": "72b4779f0f06e840f3e271aa2b7b7897aceeffc896f5bd8ab7866373fb73cfd9",
+  "full-head-2.txt": "90b7237ba1a2fc27fe8f14fed54e3d0dae73546b6bda4882249aef75ada7df0b",
+  "full-head-3.txt": "aa7a884d1fe976ed50b009e49493b6dbf7163a9452d0fce8a1343b5bee80be8d",
+  "full-head-4.txt": "0b49318ba08ba8209c6e10c2562a8d4430c30fbd97093d8f84b1d635cba9ebb1",
+  "full-head-5.txt": "0ff332a5aaf7f918fa18c837b18e1635dfd5a76972e61ef05c4b24781c651199",
+  "full-head-6.txt": "05b0070d05a93e97cd9ceb5f48af3fe5ddaa0994cacf7ad429d8109fd91c09f0",
+  "full-cur-1.txt": "5891aedcc3295c9aeabe0d8a5c8ba28d2d3b921f9b599ec2e7f8b6878dfd72a7",
+  "full-cur-2.txt": "12cdc952ae914baf9199ffdda809e037eeccd2f4419da96527402b062b778d7e",
+  "full-cur-3.txt": "283e745f696520cb302649915bede41fbac57c1c3631fc792b1f9a227e4ed798",
+  "full-cur-4.txt": "19de3e8334b4202fcd2779150992672aa423e3e74ad76e0eb5a196a8a23a574d",
+  "full-cur-5.txt": "d7bf7a90ef21319a21f9e7320154bb2556407407d22a98f395731ab9d0cfaccc",
+  "full-cur-6.txt": "9a12eba0189bf404c28492e11c487d14b64bc556c3861aee7e56c059876b8419",
+  "icu78-run-1.txt": "cd7538cb0f1bc4e63d2eebd1e433f2dba18acfb0f623c9ac1f27ff16763ff365",
+  "icu78-run-2.txt": "fb465232e886ea70b0a7891475b93f0b04f6e661d140bf6df6c286207b2a8b32",
+  "icu78-run-3.txt": "c358fc527940391fd94f59e2b4861b350bd604ea549a45fea1348effd8adee0c"
+ }
+}
