@@ -1865,7 +1865,24 @@ fn sortKeyUtf16Resolved(
     var stack_codepoints: [512]u21 = undefined;
     if (units.len <= stack_codepoints.len) {
         var count: usize = 0;
+        // CJK-leading text is usually a run of NFD-inert scalars, so the
+        // decoded array needs no second scan. Other leading scalars use the
+        // plain decode loop without the per-scalar check; the first
+        // decomposable or combining scalar hands the answer to the caller's
+        // scan.
+        var all_nfd_inert = units.len != 0 and units[0] >= 0x3000 and
+            !(units[0] >= 0xd800 and units[0] <= 0xdfff);
         var iterator = utf16.Iterator{ .units = units };
+        if (all_nfd_inert) {
+            while (iterator.next()) |codepoint| {
+                stack_codepoints[count] = codepoint;
+                count += 1;
+                if (!normalization.isNfdInert(codepoint)) {
+                    all_nfd_inert = false;
+                    break;
+                }
+            }
+        }
         while (iterator.next()) |codepoint| {
             stack_codepoints[count] = codepoint;
             count += 1;
@@ -1879,7 +1896,7 @@ fn sortKeyUtf16Resolved(
             options,
             locale_tailoring,
             tailoring_pages,
-            null,
+            if (all_nfd_inert) true else null,
             output,
         );
     }
@@ -1887,7 +1904,18 @@ fn sortKeyUtf16Resolved(
     var codepoints = std.ArrayList(u21).empty;
     defer codepoints.deinit(allocator);
     try codepoints.ensureTotalCapacity(allocator, units.len);
+    var all_nfd_inert = units.len != 0 and units[0] >= 0x3000 and
+        !(units[0] >= 0xd800 and units[0] <= 0xdfff);
     var iterator = utf16.Iterator{ .units = units };
+    if (all_nfd_inert) {
+        while (iterator.next()) |codepoint| {
+            try codepoints.append(allocator, codepoint);
+            if (!normalization.isNfdInert(codepoint)) {
+                all_nfd_inert = false;
+                break;
+            }
+        }
+    }
     while (iterator.next()) |codepoint| {
         try codepoints.append(allocator, codepoint);
     }
@@ -1898,7 +1926,7 @@ fn sortKeyUtf16Resolved(
         options,
         locale_tailoring,
         tailoring_pages,
-        null,
+        if (all_nfd_inert) true else null,
         output,
     );
 }
