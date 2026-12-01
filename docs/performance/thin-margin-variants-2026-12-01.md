@@ -295,3 +295,33 @@ mixed-sparse-65536 and mixed-dense-to-sparse-65536, parity at 4096
 bytes) is size dependent: pure ASCII is 1.7x faster than simdutf and the
 4096-byte sparse rows are at parity, so the difference is not the
 per-burst dispatch cascade.
+
+## Sixth pass: DBCS conversion
+
+After the fifth pass the thinnest fair rows were UTF-8 to Shift_JIS
+(1.34x), Arabic shaping, and UCA sort key Swedish (reuse). The charset
+rows are measured with `convertAlloc`; adding a caller-buffer row showed
+that allocation is not the gap (into and alloc differ by under two
+percent), so the conversion loop itself was the target.
+
+### Kept
+
+- **Leading three-byte run kernel.** `convertUtf8ToDbcsFast` now calls an
+  out-of-line kernel that decodes sixteen consecutive three-byte UTF-8
+  sequences with `decodeThreeByteBlock` and encodes them, looping while
+  blocks validate. The pair and single-scalar paths finish the remainder.
+  Full-suite minima: UTF-8 to Shift_JIS 0.816 -> 0.639 ns/B (-22%), UTF-8
+  to GBK 0.803 -> 0.534 (-33%), UTF-8 to EUC-KR unchanged (0.760 ->
+  0.756). Out of line matters: the same block inlined into the hot loop
+  left Korean 10-15% slower because the added code shifted the pair path.
+
+### Rejected
+
+- **In-loop block placement.** An inline sixteen-lane block before the
+  pair path measured Shift_JIS -31% and GBK -5% but EUC-KR +10-15%;
+  Korean prose never fills a block, so the regression was pure hot-loop
+  code placement. Pre-checking sampled lead bytes did not recover it.
+- **CJK lead specialization for the pair path.** Treating UTF-8 leads
+  E3..E9 as always above U+0800 and outside the surrogate range saved a
+  few compares but measured parity on Shift_JIS in the full suite and
+  regressed the GBK row by five percent.

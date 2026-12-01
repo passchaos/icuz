@@ -26,6 +26,7 @@ const hkscs = @import("charset/hkscs.zig");
 const euctw = @import("charset/euctw.zig");
 const iso2022cn = @import("charset/iso2022cn.zig");
 const utf8_vec = @import("charset/utf8.zig");
+const utf_blocks = @import("utf/decode_blocks.zig");
 const utf32 = @import("charset/utf32.zig");
 const single_byte = @import("charset/single_byte.zig");
 const dbcs_utf16 = @import("charset/dbcs_utf16.zig");
@@ -1390,8 +1391,12 @@ fn convertUtf8ToDbcsFast(
     errdefer output.deinit(allocator);
     try output.ensureTotalCapacityPrecise(allocator, input.len + 8);
     const spare = output.unusedCapacitySlice();
-    var index: usize = 0;
-    var written: usize = 0;
+    // Dense three-byte prose (kana, CJK) converts sixteen scalars per
+    // validated vector block. The run kernel is out of line so the pair and
+    // single-scalar paths below keep their layout.
+    const run = tryThreeByteRun(encode, input, spare);
+    var index: usize = run.consumed;
+    var written: usize = run.written;
     const complete = blk: {
         while (index < input.len) {
             const first = input[index];
@@ -1495,6 +1500,42 @@ fn convertUtf8ToDbcsFast(
         return null;
     }
     return try output.toOwnedSlice(allocator);
+}
+
+/// Convert the leading run of three-byte UTF-8 sequences, sixteen scalars
+/// per validated vector block. Returns how much input and output the run
+/// consumed; the caller finishes any remainder through the pair and
+/// single-scalar paths.
+noinline fn tryThreeByteRun(
+    comptime encode: fn (u21, *[4]u8) u8,
+    input: []const u8,
+    spare: []u8,
+) struct { consumed: usize, written: usize } {
+    var index: usize = 0;
+    var written: usize = 0;
+    while (index + 48 <= input.len) {
+        const wide = utf_blocks.decodeThreeByteBlock(input, index) orelse break;
+        const values: [16]u16 = wide;
+        const block_start = written;
+        var ok = true;
+        for (values) |codepoint| {
+            const length = @call(.always_inline, encode, .{
+                codepoint,
+                spare[written..][0..4],
+            });
+            if (length == 0) {
+                ok = false;
+                break;
+            }
+            written += length;
+        }
+        if (!ok) {
+            written = block_start;
+            break;
+        }
+        index += 48;
+    }
+    return .{ .consumed = index, .written = written };
 }
 
 /// Fast path for well-formed DBCS input, writing UTF-8 bytes directly

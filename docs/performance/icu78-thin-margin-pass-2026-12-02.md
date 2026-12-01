@@ -42,12 +42,17 @@ Same-contract rows, ns/B, minimum of three rounds.
 | UCA sort key Swedish (utf16) | 5.061 | 4.348 | 7.231 | 1.66x |
 | UCA sort key Chinese pinyin | 1.305 | 1.322 | 3.458 | 2.62x |
 | Arabic shaping (utf16 into) | 3.638 | 3.503 | 4.758 | 1.36-1.44x |
+| UTF-8 -> Shift_JIS Japanese | 0.816 | 0.639 | 1.099 | 1.72x |
+| UTF-8 -> GBK Chinese | 0.798 | 0.534 | 1.230 | 2.30x |
+| UTF-8 -> EUC-KR Korean | 0.752 | 0.756 | 1.248 | 1.65x |
 
 The mixed UTF-16 row moved from 1.40x to 1.73x, the mixed reuse row
 from 1.33x to 1.55x, and the Swedish UTF-16 row from 1.40x to 1.64x.
 Swedish reuse improved from 1.30x to 1.45x, so the thinnest
 same-contract collation row is now Swedish reuse at 1.45x; the shaping
-row is unchanged at 1.36-1.44x. The Chinese pinyin row gave back about
+row is unchanged at 1.36-1.44x. The charset rows gained a leading
+three-byte run kernel: Shift_JIS moved from 1.33x to 1.72x and GBK from
+1.54x to 2.30x, with Korean unchanged. The Chinese pinyin row gave back about
 3% in the full-suite binary while its reuse, code-point, and UTF-16
 variants stayed level; its margin remains above 2.5x.
 
@@ -71,6 +76,9 @@ variants stayed level; its margin remains above 2.5x.
   buffered scan stays as the overflow fallback.
 - The shaping UTF-16 decode appends ASCII units (word spaces) directly
   instead of routing them through the general decoder.
+- The UTF-8 to DBCS fast path converts a leading dense run of three-byte
+  sequences sixteen scalars per validated vector block, with the pair and
+  single-scalar paths handling the remainder.
 
 Conformance: Debug 545/547 (2 environment skips) and ReleaseSafe
 546/546.

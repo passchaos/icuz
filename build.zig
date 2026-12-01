@@ -131,6 +131,28 @@ pub fn build(b: *std.Build) void {
     b.step("bench-shape-build", "Build the focused Arabic shaping benchmark")
         .dependOn(&b.addInstallArtifact(shape_bench, .{}).step);
 
+    const charset_bench = b.addExecutable(.{
+        .name = "icuz-charset-bench",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("bench/charset.zig"),
+            .target = target,
+            .optimize = .ReleaseFast,
+            .link_libc = true,
+            .imports = &.{
+                .{ .name = "icuz", .module = bench_icuz },
+            },
+        }),
+    });
+    const run_charset_bench = b.addRunArtifact(charset_bench);
+    if (b.args) |args| run_charset_bench.addArgs(args);
+    const charset_bench_step = b.step(
+        "bench-charset",
+        "Run focused charset conversion microbenchmarks",
+    );
+    charset_bench_step.dependOn(&run_charset_bench.step);
+    b.step("bench-charset-build", "Build the focused charset benchmark")
+        .dependOn(&b.addInstallArtifact(charset_bench, .{}).step);
+
     const utf8_bench = b.addExecutable(.{
         .name = "icuz-utf8-bench",
         .root_module = b.createModule(.{
