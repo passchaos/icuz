@@ -229,13 +229,27 @@ fn shapeAlloc(
 ) Error!Output(encoding) {
     var stack: [8192]u8 = undefined;
     var fixed = std.heap.FixedBufferAllocator.init(&stack);
-    if (shapeArabicInner(encoding, fixed.allocator(), text, options)) |result| {
+    // The UTF-16 size is exact before encoding, so its result is allocated
+    // once from the caller and needs no copy. The UTF-8 size depends on the
+    // final scalar values, so it keeps the arena encode and one exact copy.
+    const output_allocator = if (encoding == .utf16)
+        allocator
+    else
+        fixed.allocator();
+    if (shapeArabicInner(
+        encoding,
+        fixed.allocator(),
+        output_allocator,
+        text,
+        options,
+    )) |result| {
+        if (encoding == .utf16) return result;
         return allocator.dupe(Unit(encoding), result);
     } else |err| switch (err) {
         error.OutOfMemory => {},
         else => return err,
     }
-    return shapeArabicInner(encoding, allocator, text, options);
+    return shapeArabicInner(encoding, allocator, allocator, text, options);
 }
 
 /// Decode and validate `text` into `source`. Returns whether any presentation
@@ -245,6 +259,7 @@ fn decodeSource(
     allocator: std.mem.Allocator,
     text: Input(encoding),
     source: *std.ArrayList(u21),
+    supplementary: *usize,
 ) Error!bool {
     try source.ensureTotalCapacity(allocator, text.len);
     var has_presentation = false;
@@ -301,6 +316,7 @@ fn decodeSource(
                 if (codepoint >= 0xfb50 and codepoint <= 0xfefc) {
                     has_presentation = true;
                 }
+                if (codepoint > 0xffff) supplementary.* += 1;
                 source.appendAssumeCapacity(codepoint);
                 cursor += utf16.packedLength(decoded);
             }
@@ -312,6 +328,7 @@ fn decodeSource(
 fn shapeArabicInner(
     comptime encoding: Encoding,
     allocator: std.mem.Allocator,
+    output_allocator: std.mem.Allocator,
     text: Input(encoding),
     options: Options,
 ) Error!Output(encoding) {
@@ -319,8 +336,19 @@ fn shapeArabicInner(
 
     var source = std.ArrayList(u21).empty;
     defer source.deinit(allocator);
-    const has_presentation = try decodeSource(encoding, allocator, text, &source);
-    if (source.items.len == 0) return allocator.alloc(Unit(encoding), 0);
+    // Supplementary scalars are never created or removed by shaping, so the
+    // UTF-16 output size is the final scalar count plus this input count.
+    var supplementary: usize = 0;
+    const has_presentation = try decodeSource(
+        encoding,
+        allocator,
+        text,
+        &source,
+        &supplementary,
+    );
+    if (source.items.len == 0) {
+        return output_allocator.alloc(Unit(encoding), 0);
+    }
 
     // Presentation forms only need converting when the input contains them;
     // the buffer-wide conversion pass is skipped otherwise.
@@ -442,8 +470,12 @@ fn shapeArabicInner(
 
     try shapeDigits(@constCast(result), options);
     return switch (encoding) {
-        .utf8 => encodeUtf8(allocator, result),
-        .utf16 => encodeUtf16(allocator, result),
+        .utf8 => encodeUtf8(output_allocator, result),
+        .utf16 => encodeUtf16(
+            output_allocator,
+            result,
+            result.len + supplementary,
+        ),
     };
 }
 
@@ -467,20 +499,24 @@ fn validateOptions(options: Options) Error!void {
 fn encodeUtf16(
     allocator: std.mem.Allocator,
     codepoints: []const u21,
+    size: usize,
 ) Error![]u16 {
-    var output = std.ArrayList(u16).empty;
-    errdefer output.deinit(allocator);
-    try output.ensureTotalCapacity(allocator, codepoints.len * 2);
+    const output = try allocator.alloc(u16, size);
+    errdefer allocator.free(output);
+    var written: usize = 0;
     for (codepoints) |codepoint| {
         if (codepoint <= 0xffff) {
-            output.appendAssumeCapacity(@intCast(codepoint));
+            output[written] = @intCast(codepoint);
+            written += 1;
             continue;
         }
         const value = codepoint - 0x10000;
-        output.appendAssumeCapacity(@intCast(0xd800 + (value >> 10)));
-        output.appendAssumeCapacity(@intCast(0xdc00 + (value & 0x3ff)));
+        output[written] = @intCast(0xd800 + (value >> 10));
+        output[written + 1] = @intCast(0xdc00 + (value & 0x3ff));
+        written += 2;
     }
-    return output.toOwnedSlice(allocator);
+    std.debug.assert(written == size);
+    return output;
 }
 
 fn encodeUtf8(
