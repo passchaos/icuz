@@ -1,5 +1,11 @@
 # ICU 78.3 thin-margin pass, 2026-12-02
 
+> The final campaign numbers are in the
+> [2026-12-02 fair-contract profile](icu78-suite-fair-contract-2026-12-02.md):
+> all 83 rows lead ICU, mixed (utf16) is 1.77x, Shift_JIS 1.87x, GBK
+> 2.29x, and the thinnest same-contract rows are Swedish (reuse) 1.38x
+> and Arabic shaping (utf16 into) 1.54x.
+
 The [fair-contract re-profile](icu78-suite-fair-contract-2026-12-01.md)
 left UCA sort key mixed (utf16) at 1.40x and Arabic shaping (utf16
 into) at 1.44x as the thinnest same-contract rows. This pass reworked
