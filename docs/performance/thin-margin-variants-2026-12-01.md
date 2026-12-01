@@ -260,3 +260,38 @@ of three rounds (ns/B):
 - **Smaller complex fast table.** 1088 slots instead of 2048 changed
   nothing on either row; the Swedish swing was code placement, not
   table size.
+
+## Fifth pass: shaping and conversion probes
+
+After the fused tailored Latin emission, the thinnest same-contract rows
+are Arabic shaping (utf16 into) and UCA sort key Swedish (reuse). The
+following shaping and conversion variants were measured with the
+focused harnesses and rejected.
+
+- **u32-view decode stores in shaping.** Writing `decodeSource` through
+  a `[]u32` view of the unused capacity removes the 16-bit plus zero-byte
+  u21 store pair, but measured 4-10% slower on the focused UTF-16-into
+  row. The list length update and the aliasing view cost more than the
+  saved store.
+- **u32-view presentation stores in `shapeUnicode`.** Replacing the u21
+  stores with u32-view stores measured 5% slower even though the
+  disassembly shows the split store as roughly six percent of the row.
+- **Vectorized reversed UTF-16 encoder.** Widening eight reversed BMP
+  scalars per iteration (u21 lanes and u32 lanes) measured 12-20% slower;
+  the scalar backward loop is branch-cheap and the shuffle/narrow
+  sequence did not pay for its setup.
+- **Scalar copy for short NFD ASCII runs.** Replacing the run `@memcpy`
+  with a scalar loop below sixteen scalars measured parity in the focused
+  binary and 5-8% slower in the full suite (Swedish and German rows).
+- **Run dispatcher before the width probes in UTF-16 to UTF-8.** Calling
+  `mixed_runs.run` first for large remaining buffers left the sparse
+  rows unchanged (mixed-sparse-65536 6807 vs 6803 ns) and regressed
+  latin-4096 by 89% (464 -> 879 ns), because the specialized two-byte
+  sixteen-wide probe is much faster than the mixed kernel for dense
+  Latin text.
+
+The remaining sparse gap to simdutf (about five percent on
+mixed-sparse-65536 and mixed-dense-to-sparse-65536, parity at 4096
+bytes) is size dependent: pure ASCII is 1.7x faster than simdutf and the
+4096-byte sparse rows are at parity, so the difference is not the
+per-burst dispatch cascade.
