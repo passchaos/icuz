@@ -2911,6 +2911,20 @@ fn normalizeFusedUtf16Into(
             index = end;
             continue;
         }
+        // NFC leaves the kana, CJK punctuation, and ideograph blocks
+        // unchanged. Only U+302A..U+302F tone marks and the combining
+        // dakuten marks U+3099/U+309A can change or compose, so a run over
+        // U+3000..U+9FFF skips the per-unit inert table and stops at those
+        // eight scalars. The last scalar stays the starter for a following
+        // dakuten.
+        if (compose and !compatibility and cjkScalarInertNfc(unit)) {
+            const end = cjkInertRunEndNfc(units, index);
+            starter = units[end - 1];
+            starter_offset = end - 1;
+            previous_input_class = 0;
+            index = end;
+            continue;
+        }
         if (unit >= 0x4e00 and unit <= 0x9fff) {
             var cursor = index + 1;
             while (cursor < units.len and
@@ -3467,6 +3481,42 @@ inline fn invalidSuffixOrFalse(
     return false;
 }
 
+/// True when the unit is an inert starter of NFC in the kana, CJK
+/// punctuation, ideograph, and fullwidth blocks. Only the tone marks
+/// U+302A..U+302F and the combining dakuten marks U+3099/U+309A can change
+/// or compose; every other scalar in these blocks is unchanged and starts
+/// no composition pair.
+inline fn cjkScalarInertNfc(unit: u16) bool {
+    if (unit -% 0x3000 < 0x7000) {
+        return unit -% 0x302a >= 6 and unit -% 0x3099 >= 2;
+    }
+    return unit -% 0xff00 < 0xf0;
+}
+
+/// True when every lane is an inert NFC starter in the same blocks.
+inline fn cjkWindowInertNfc16(units: []const u16, offset: usize) bool {
+    const U = @Vector(16, u16);
+    const v = @as(*align(2) const U, @ptrCast(units.ptr + offset)).*;
+    const in_range = (v >= @as(U, @splat(0x3000))) &
+        (v <= @as(U, @splat(0x9fff)));
+    const not_tone = (v -% @as(U, @splat(0x302a))) >= @as(U, @splat(6));
+    const not_dakuten = (v -% @as(U, @splat(0x3099))) >= @as(U, @splat(2));
+    const main_ok = in_range & not_tone & not_dakuten;
+    const fullwidth = (v -% @as(U, @splat(0xff00))) < @as(U, @splat(0xf0));
+    return @reduce(.And, main_ok | fullwidth);
+}
+
+/// Scan an inert NFC run over the kana and CJK blocks. Returns the offset
+/// one past the run; `start` must satisfy cjkScalarInertNfc(units[start]).
+inline fn cjkInertRunEndNfc(units: []const u16, start: usize) usize {
+    var end = start + 1;
+    while (end + 16 <= units.len and cjkWindowInertNfc16(units, end)) {
+        end += 16;
+    }
+    while (end < units.len and cjkScalarInertNfc(units[end])) end += 1;
+    return end;
+}
+
 /// Scan UTF-16 units for the first scalar that `form` would change.
 ///
 /// Returns the unit offset of the segment a fused normalizer must reopen, or
@@ -3525,6 +3575,18 @@ fn quickCheckUtf16(
             {
                 end += 1;
             }
+            starter = units[end - 1];
+            starter_offset = end - 1;
+            previous_input_class = 0;
+            cursor = end;
+            continue;
+        }
+        // NFC leaves the kana, CJK punctuation, and ideograph blocks
+        // unchanged except for the eight marks above, so a run over
+        // U+3000..U+9FFF is checked sixteen units at a time. The last unit
+        // stays the starter for a following dakuten.
+        if (compose and !compatibility and cjkScalarInertNfc(unit)) {
+            const end = cjkInertRunEndNfc(units, cursor);
             starter = units[end - 1];
             starter_offset = end - 1;
             previous_input_class = 0;
@@ -5922,6 +5984,70 @@ test "UTF-16 normalization agrees with the codepoint path on mixed scripts" {
             );
         }
     }
+}
+
+test "UTF-16 NFC CJK fast path handles dakuten and block edges" {
+    const testing = @import("std").testing;
+    const allocator = testing.allocator;
+    const cases = [_]struct { input: []const u16, expected: []const u16 }{
+        // Kana plus a combining dakuten composes.
+        .{ .input = &.{ 0x304b, 0x3099 }, .expected = &.{0x304c} },
+        .{ .input = &.{ 0x306f, 0x309a }, .expected = &.{0x3071} },
+        .{ .input = &.{ 0x304b, 0x3099, 0x304d, 0x3099 }, .expected = &.{ 0x304c, 0x304e } },
+        // A vowel plus dakuten has no precomposed form.
+        .{ .input = &.{ 0x3042, 0x3099 }, .expected = &.{ 0x3042, 0x3099 } },
+        // A leading mark is its own segment.
+        .{ .input = &.{ 0x3099, 0x304b }, .expected = &.{ 0x3099, 0x304b } },
+        // Tone marks, fullwidth forms, and the U+3094..U+309F range stay
+        // unchanged and break the fast run where required.
+        .{
+            .input = &.{ 0x4e16, 0x754c, 0x3002, 0xff01, 0x302a, 0xff21 },
+            .expected = &.{ 0x4e16, 0x754c, 0x3002, 0xff01, 0x302a, 0xff21 },
+        },
+        .{
+            .input = &.{ 0x3094, 0x309b, 0x309c, 0x309d, 0x309e, 0x309f },
+            .expected = &.{ 0x3094, 0x309b, 0x309c, 0x309d, 0x309e, 0x309f },
+        },
+    };
+    for (cases) |case| {
+        const actual = try normalizeUtf16Alloc(allocator, case.input, .nfc);
+        defer if (actual) |owned| allocator.free(owned);
+        try testing.expectEqualSlices(
+            u16,
+            case.expected,
+            actual orelse case.input,
+        );
+        try testing.expectEqual(
+            std.mem.eql(u16, case.input, case.expected),
+            try isNormalizedUtf16(case.input, .nfc),
+        );
+    }
+    // A run longer than the sixteen-unit vector window, with the composing
+    // mark at the end, exercises the vector loop and the scalar tail.
+    var long: [41]u16 = undefined;
+    @memset(long[0..40], 0x304b);
+    long[40] = 0x3099;
+    const long_result = try normalizeUtf16Alloc(allocator, &long, .nfc);
+    defer if (long_result) |owned| allocator.free(owned);
+    try testing.expect(long_result != null);
+    const long_expected = long_result.?;
+    try testing.expectEqual(@as(usize, 40), long_expected.len);
+    try testing.expectEqual(@as(u16, 0x304b), long_expected[0]);
+    try testing.expectEqual(@as(u16, 0x304b), long_expected[38]);
+    try testing.expectEqual(@as(u16, 0x304c), long_expected[39]);
+    // A dakuten after a composed syllable starts a new segment.
+    const pair_result = try normalizeUtf16Alloc(
+        allocator,
+        &.{ 0x304b, 0x3099, 0x304b },
+        .nfc,
+    );
+    defer if (pair_result) |owned| allocator.free(owned);
+    try testing.expect(pair_result != null);
+    try testing.expectEqualSlices(
+        u16,
+        &.{ 0x304c, 0x304b },
+        pair_result.?,
+    );
 }
 
 test "codepoint decomposition fast path handles Greek sequences" {
