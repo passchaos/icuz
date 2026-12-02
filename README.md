@@ -103,6 +103,8 @@ See [docs/api-conventions.md](docs/api-conventions.md) for details.
 ```sh
 zig build test
 zig build unicode-verify
+zig build examples
+zig build run-examples
 zig build bench
 zig build bench-collation
 zig build bench-collation-build
@@ -112,7 +114,8 @@ zig build bench-utf16-build
 
 `unicode-verify` checks committed blob headers, layouts, hashes, generated
 sources, generator pins, and provenance without requiring an external UCD
-checkout.
+checkout. `examples` builds the sample programs in [`examples/`](examples) and
+`run-examples` builds and runs them.
 
 `bench` builds a `ReleaseFast` microbenchmark executable and reports the best
 of several trials for scalar properties, segmentation, normalization, and case
