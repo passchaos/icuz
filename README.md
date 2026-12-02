@@ -158,10 +158,10 @@ adds the pair-mask validator and its simdutf comparison.
 ## Performance
 
 icuz leads ICU 78.3 on all 83 fair-contract rows in the current profile:
-median 2.68x, geometric mean 3.98x, with 22 rows at 5x or more. The thinnest
-same-contract margins are Arabic shaping (UTF-16 into) 1.52x, UCA Swedish
-sort-key reuse 1.53x, case fold mixed (UTF-16) 1.54x, and IDNA ToUnicode
-1.57x. See the [fair-contract profile](docs/performance/icu78-suite-fair-contract-2026-12-02.md)
+median 2.73x, geometric mean 3.97x, with 23 rows at 5x or more. The
+thinnest same-contract margins are Arabic shaping (UTF-16 into) 1.53x,
+case fold mixed (UTF-16) 1.56x, UCA Swedish sort-key reuse 1.56x,
+and IDNA ToUnicode 1.57x. See the [fair-contract profile](docs/performance/icu78-suite-fair-contract-2026-12-02.md)
 for the full table, method, and raw samples.
 
 ## Non-goals for 0.1
