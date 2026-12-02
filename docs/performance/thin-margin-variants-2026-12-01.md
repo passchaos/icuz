@@ -561,3 +561,22 @@ large lever.
   would drop from 1.52x to 1.45x; the aggregate was neutral (mean
   -0.07%, median 0.00%). The 191-line fast-path fork is not worth a
   noise-level gain.
+
+## Sixteenth pass: C3 identity arithmetic in the single-byte encoder
+
+### Kept
+
+- **C3 identity encoding.** A comptime mask marks the single-byte tables
+  whose U+00C0..U+00FF range maps to the identical byte. On those tables
+  the C3 pair path forms the byte from the continuation bits
+  (`(second & 0x3F) | 0xC0`) instead of probing the pair cache or the
+  reverse table; windows-1252, the accents target, qualifies. Focused
+  rows: 0.794 to 0.682 ns/B (allocating, -14.1%) and 0.818 to 0.631
+  (into, -22.9%). The 5+3 fair re-profile puts the row at 0.753 to 0.628
+  ns/B (-16.6%), ratio 1.52x to 1.81x, and it is no longer among the
+  thinnest same-contract rows. The footprint is one comptime integer and
+  a bool in the resolved view, so the placement cost stayed modest:
+  UTF-8 to Shift_JIS moved 0.575 to 0.633, UCA compare mixed early
+  (utf16) 2.763 to 3.007, and UTF-16LE to UTF-32LE Chinese 0.069 to
+  0.074, while isNormalized mixed (utf16) improved 0.337 to 0.307 and
+  UTF-32LE to UTF-16LE Chinese 0.093 to 0.088.
