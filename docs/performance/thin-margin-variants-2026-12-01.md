@@ -580,3 +580,17 @@ large lever.
   (utf16) 2.763 to 3.007, and UTF-16LE to UTF-32LE Chinese 0.069 to
   0.074, while isNormalized mixed (utf16) improved 0.337 to 0.307 and
   UTF-32LE to UTF-16LE Chinese 0.093 to 0.088.
+
+## Seventeenth pass: ASCII runs in the tailored Latin scan
+
+### Rejected
+
+- **Compact-table ASCII run in `scanTailoredLatinElements`.** When the
+  tailoring starts no rule at ASCII, the scan can emit ASCII scalars from
+  the compact root table instead of probing the page index and the
+  pooled Latin table per scalar. The focused Swedish rows did not move:
+  reuse 4.446-4.860 to 4.601-4.834 ns/B (minima +3.5%, medians level)
+  and utf16 4.036-4.364 to 4.313-4.556 (minima +6.9%). The run loop
+  still calls the fused sink per scalar, and the added untailored test
+  on every non-ASCII scalar offsets the saved index probes, so the scan
+  stays as it was.
