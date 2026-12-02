@@ -607,3 +607,16 @@ large lever.
   Focused probe: 0.823-0.892 to 1.112-1.148 ns/B (+30%); gating the
   wide block on a second high byte made it slightly worse. The expanded
   table stays.
+
+## Nineteenth pass: bulk target reservation in transliteration passes
+
+### Rejected
+
+- **One reservation per matched target.** The streaming pass emitted each
+  target scalar with a checked append, so the Katakana-Latin-BGN profile
+  showed 21.7% in the capacity check. Reserving `target_len + repeat_len`
+  once per match and using `appendAssumeCapacity` moved the focused row
+  16.304 to 16.257 ns/B (-0.3%), which is noise. Most rules emit one or
+  two scalars, so the per-match reservation costs what the appends saved;
+  the row's time is in the rule matcher and the pre-normalization pass,
+  not allocation.
