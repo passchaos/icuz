@@ -462,3 +462,21 @@ ladder.
   exact copy of the charset loop did not change it, so the trigger
   depends on surrounding codegen context rather than the call shape.
   That is a second reason to keep the scalar loop.
+
+## Twelfth pass: short ASCII runs in the single-byte encoder
+
+### Rejected
+
+- **Word-first ASCII run probe.** The UTF-8 to single-byte encoder tested
+  a 32-byte vector window before the u64 scan, so every three- to
+  six-byte run in accented prose paid a wide load and reduce that could
+  never advance. Probing the first u64 before the vector skip moved the
+  focused accents rows from 1.485 to 1.364 ns/B (allocating) and 1.398
+  to 1.273 (into), a consistent 8-9% across four alternating rounds, and
+  the full-suite fair row from 0.758 to 0.708 (-6.6%). The added bytes
+  shifted the rest of the module, though: Arabic shaping regressed
+  3.22-3.33 to 3.73-3.87 ns/B (utf16, +15%) and 3.09-3.96 to 3.77-4.36
+  (utf16 into, +15-20%), UCA Swedish (reuse) 4.69-4.78 to 5.00-5.07
+  (+7%), and windows-1252 to UTF-8 accents 0.661 to 0.706 (+7%), all
+  consistent across the three alternating rounds. The trade is not
+  worth a thin-row win.
