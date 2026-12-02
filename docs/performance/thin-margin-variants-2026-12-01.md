@@ -620,3 +620,18 @@ large lever.
   two scalars, so the per-match reservation costs what the appends saved;
   the row's time is in the rule matcher and the pre-normalization pass,
   not allocation.
+
+## Twentieth pass: head-word copy in the single-byte decoder
+
+### Rejected
+
+- **Reusing the probed word for short ASCII runs.** The decoder's ASCII
+  run scan already loads the eight-byte word containing the run end, and
+  the reserved slack allows writing it whole. The focused probe moved
+  0.827 to 0.751 ns/B (-9.2%), and the full-suite target row moved 0.683
+  to 0.572 (-16.3%) with IBM866 also -7.5%. The layout shift cost too
+  much elsewhere: Arabic shaping (utf16 into) 3.064 to 3.665 (+19.6%),
+  Arabic shaping (utf16) +15.0%, UTF-16LE to UTF-32LE Chinese +13.4%,
+  and UCA Chinese root +11.3%, against four rows improved by 5% or more
+  and a mean of +0.85%. The thinnest same-contract margin would fall
+  from 1.52x to 1.29x, so the copy stays as `@memcpy`.
