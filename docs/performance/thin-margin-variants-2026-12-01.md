@@ -508,3 +508,25 @@ ladder.
   scalar fast paths are already two branches plus a store, and the
   vector loop still leaves a scalar tail on these 24-40 unit texts, so
   the added test, widen, and range check outweigh the saved branches.
+
+## Fourteenth pass: C3 lead reverse map
+
+### Rejected
+
+- **Direct C3 map for accented Latin.** Accented prose encodes as C3
+  pairs, and the pair cache still paid a key load, a compare, and a
+  binary search on each first occurrence. A comptime 64-entry map per
+  single-byte table (U+00C0..U+00FF to the encoded byte, 0xFFFF for
+  unmappable) answered the pair directly: the focused rows moved 0.842
+  to 0.718 ns/B (allocating, -14.7%) and 0.803 to 0.668 (into, -16.8%),
+  and the full-suite fair row 0.756 to 0.653 (-13.6%). The layout cost
+  was too broad: 16 rows regressed by 5% or more, including Arabic
+  shaping (utf16 into) 3.14 -> 3.38 (+7.5%), windows-1252 to UTF-8
+  accents 0.660 -> 0.716 (+8.5%), title German 3.84 -> 4.28 (+11.4%),
+  and UCA Chinese pinyin (cp) 0.955 -> 1.063 (+11.3%), against 12 rows
+  improved by 5% or more. The thinnest same-contract margin would drop
+  from 1.52x to 1.41x, so the map is not kept.
+  A diagnostic build that emitted the 2.5 KB map without using it
+  reproduced the sensitivity (Shift_JIS +11.5%, NFC Chinese +7.8%,
+  isNormalized Chinese +8.0%), so the collateral is table placement
+  rather than the encoder branch.
