@@ -635,3 +635,20 @@ large lever.
   and UCA Chinese root +11.3%, against four rows improved by 5% or more
   and a mean of +0.85%. The thinnest same-contract margin would fall
   from 1.52x to 1.29x, so the copy stays as `@memcpy`.
+
+## Twenty-first pass: size-compensated decode copy
+
+### Rejected
+
+- **Head-word decode copy plus pair-cache removal.** Removing the
+  two-byte pair cache (the C3 identity path now covers the accented
+  prose it served) offsets the decoder's code growth, so the combined
+  change was expected to keep the shaping layout. It did not: the
+  full-suite target rows improved again (windows-1252 to UTF-8 accents
+  0.662 to 0.573, -13.4%; IBM866 0.531 to 0.477, -10.2%; title German
+  -10.1%), and the encode row stayed level (0.626 to 0.638, +1.9%), but
+  Arabic shaping (utf16 into) still moved 3.118 to 3.681 (+18.1%) and
+  the Swedish rows 5-8% worse. The aggregate was neutral (mean -0.00%)
+  while the thinnest margin would fall from 1.52x to 1.28x. The decoder
+  shift follows the ASCII-run path itself, not the module's net size,
+  so compensation does not help.
