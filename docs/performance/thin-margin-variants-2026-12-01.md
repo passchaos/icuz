@@ -493,3 +493,18 @@ ladder.
   decided the full-suite result. The eight-byte store is safe because
   `written` never exceeds the consumed input and the encoder reserves
   `input.len + 8`, but a focused-only win does not survive the suite.
+
+## Thirteenth pass: widening the shaping UTF-16 decode
+
+### Rejected
+
+- **Vector UTF-16 decode in `decodeSource`.** The focused profile put
+  23.6% of the utf16 shaping row in the scalar decode loop, so widening
+  eight or sixteen units per store (with the surrogate test and a fused
+  presentation-form range check) looked like a structural win. It was
+  not: the focused row moved from 3.10-3.25 to 3.36-3.50 ns/B with
+  sixteen lanes and to 3.36-3.44 with eight, against base minima of
+  3.10-3.16 in the same rounds. The existing ASCII and U+0600..U+06FF
+  scalar fast paths are already two branches plus a store, and the
+  vector loop still leaves a scalar tail on these 24-40 unit texts, so
+  the added test, widen, and range check outweigh the saved branches.
