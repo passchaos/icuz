@@ -358,6 +358,17 @@ After the re-profile the thinnest same-contract rows are case fold mixed
 (utf16 into) 1.55x. This pass added focused case and accents benchmarks
 and probed those rows.
 
+### Kept
+
+- **Out-of-line UTF-16 fold body.** The fold instantiation of `mapInto`
+  was inlined into `foldInto`, where its run scan shared placement with
+  the simple bodies and the caller. A `noinline` wrapper moves only the
+  fold body out, leaving the simple lower/upper mappings inline.
+  Full-suite minima: case fold mixed (utf16) 0.707 -> 0.653 ns/B (-7.6%),
+  lower mixed (utf16) unchanged at 0.592-0.597. Marking `mapInto` itself
+  `noinline` helped fold the same amount but cost the lower row 3.8%,
+  so the wrapper is fold-only.
+
 ### Rejected
 
 - **Page-level fold-identity skip.** A 256-entry page table was meant to
