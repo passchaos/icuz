@@ -1725,6 +1725,36 @@ fn benchSpoofSkeleton(allocator: std.mem.Allocator) void {
     reportOps("spoof bidi skeleton", rounds * spoof_texts.len, best);
 }
 
+fn benchIdnaInto(
+    name: []const u8,
+    ascii: bool,
+    allocator: std.mem.Allocator,
+) void {
+    var buffer = std.ArrayList(u8).empty;
+    defer buffer.deinit(allocator);
+    buffer.ensureTotalCapacity(allocator, 1024) catch unreachable;
+    var best: u64 = std.math.maxInt(u64);
+    const trials = 5;
+    const rounds = 2000;
+    for (0..trials) |_| {
+        const start = now();
+        for (0..rounds) |_| {
+            for (idna_domains) |domain| {
+                buffer.clearRetainingCapacity();
+                const result = if (ascii)
+                    icuz.idna.toAsciiInto(allocator, domain, .{}, &buffer)
+                else
+                    icuz.idna.toUnicodeInto(allocator, domain, .{}, &buffer);
+                const value = result catch unreachable;
+                sink +%= value.text.len;
+            }
+        }
+        const elapsed: u64 = @intCast(now() - start);
+        if (elapsed < best) best = elapsed;
+    }
+    reportOps(name, rounds * idna_domains.len, best);
+}
+
 fn benchIdna(
     name: []const u8,
     ascii: bool,
@@ -2386,7 +2416,9 @@ pub fn main() !void {
 
     std.debug.print("\n-- idna --\n", .{});
     benchIdna("idna toASCII", true, allocator);
+    benchIdnaInto("idna toASCII (into)", true, allocator);
     benchIdna("idna toUnicode", false, allocator);
+    benchIdnaInto("idna toUnicode (into)", false, allocator);
 
     std.debug.print("\n-- locale formatting --\n", .{});
     benchList(allocator);

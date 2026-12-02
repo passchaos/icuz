@@ -145,6 +145,61 @@ pub fn toUnicodeResultAlloc(
     return convertAlloc(allocator, domain, options, false);
 }
 
+/// Append the ASCII A-label form to `output`, like ICU's caller-buffer
+/// `uidna_nameToASCII_UTF8`. Returns the appended slice and the UTS #46
+/// error flag.
+pub fn toAsciiInto(
+    allocator: std.mem.Allocator,
+    domain: []const u8,
+    options: Options,
+    output: *std.ArrayList(u8),
+) Error!Result {
+    return convertInto(allocator, domain, options, true, output);
+}
+
+/// Append the Unicode U-label form to `output`, like ICU's caller-buffer
+/// `uidna_nameToUnicode_UTF8`.
+pub fn toUnicodeInto(
+    allocator: std.mem.Allocator,
+    domain: []const u8,
+    options: Options,
+    output: *std.ArrayList(u8),
+) Error!Result {
+    return convertInto(allocator, domain, options, false, output);
+}
+
+/// Run the pipeline against a stack arena and copy the result into the
+/// caller's buffer, avoiding the allocating wrapper's own allocation and
+/// free.
+fn convertInto(
+    allocator: std.mem.Allocator,
+    domain: []const u8,
+    options: Options,
+    ascii_output: bool,
+    output: *std.ArrayList(u8),
+) Error!Result {
+    const before = output.items.len;
+    var stack: [8192]u8 = undefined;
+    var fixed = std.heap.FixedBufferAllocator.init(&stack);
+    if (convertInner(fixed.allocator(), domain, options, ascii_output)) |result| {
+        try output.appendSlice(allocator, result.text);
+        return .{
+            .text = output.items[before..],
+            .had_error = result.had_error,
+        };
+    } else |err| switch (err) {
+        error.OutOfMemory => {},
+        else => return err,
+    }
+    const result = try convertInner(allocator, domain, options, ascii_output);
+    defer allocator.free(result.text);
+    try output.appendSlice(allocator, result.text);
+    return .{
+        .text = output.items[before..],
+        .had_error = result.had_error,
+    };
+}
+
 /// Convert a domain to its ASCII A-label form, failing on any UTS #46 error.
 pub fn toAsciiAlloc(
     allocator: std.mem.Allocator,
@@ -1216,6 +1271,38 @@ fn readU16(offset: usize) u16 {
 
 fn readU32(offset: usize) u32 {
     return std.mem.readInt(u32, data[offset..][0..4], .little);
+}
+
+test "caller-buffer results match the allocating entries" {
+    const testing = @import("std").testing;
+    const allocator = testing.allocator;
+    const domains = [_][]const u8{
+        "example.com",
+        "m\u{00fc}nchen.de",
+        "\u{4f8b}\u{3048}.\u{30c6}\u{30b9}\u{30c8}",
+        "xn--mnchen-3ya.de",
+        "\u{043f}\u{0440}\u{0435}\u{0437}\u{0438}\u{0434}\u{0435}\u{043d}\u{0442}.\u{0440}\u{0444}",
+        "B\u{00fc}cher.DE",
+        "a..b",
+    };
+    var buffer = std.ArrayList(u8).empty;
+    defer buffer.deinit(allocator);
+    for (domains) |domain| {
+        inline for (.{ true, false }) |ascii| {
+            const allocated = if (ascii)
+                try toAsciiResultAlloc(allocator, domain, .{})
+            else
+                try toUnicodeResultAlloc(allocator, domain, .{});
+            defer allocator.free(allocated.text);
+            buffer.clearRetainingCapacity();
+            const appended = if (ascii)
+                try toAsciiInto(allocator, domain, .{}, &buffer)
+            else
+                try toUnicodeInto(allocator, domain, .{}, &buffer);
+            try testing.expectEqual(allocated.had_error, appended.had_error);
+            try testing.expectEqualStrings(allocated.text, appended.text);
+        }
+    }
 }
 
 test "punycode round trip" {

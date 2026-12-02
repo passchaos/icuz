@@ -406,3 +406,36 @@ ladder.
   ns/B (-7.2%), German phonebook 5.37 -> 5.00 (-6.9%), Swedish (reuse)
   4.76 -> 4.51 (-5.4%), mixed (reuse) 4.03 -> 3.83 (-5.0%). The UTF-16
   rows are unchanged.
+
+## Tenth pass: IDNA caller buffers and layout probes
+
+### Kept
+
+- **Caller-buffer IDNA entries.** `toAsciiInto` and `toUnicodeInto` append
+  the result to the caller's buffer, matching ICU's
+  `uidna_nameToASCII_UTF8`/`nameToUnicode_UTF8` contract. The fair IDNA
+  rows now use them; full-suite minima: toUnicode 128.0 -> 124.6 ns/op
+  and toASCII 208.9 -> 203.8 (-2.4 to -2.7%) by skipping the allocating
+  wrapper's allocation and free. A test compares the appended results
+  with the allocating entries across ASCII, A-label, and Unicode
+  domains.
+
+### Rejected
+
+- **Comptime-strength dispatch for the tailored Latin sink.** Making the
+  sink generic over strength folded its level checks but instantiated
+  the scan five times; the focused Swedish row regressed 75% from code
+  size.
+- **Plain-OR room check in the tailored sink.** Dropping the
+  per-level selects measured +2.6% on the full-suite Swedish rows.
+- **Mask-plus-ctz run end in the UTF-16 normalizer.** Locating the run
+  boundary with `@ctz` on the vector lane mask regressed NFC Hebrew and
+  Arabic by 14-16% in the full suite.
+- **Exact-width byte copy in the single-byte encoder.** Replacing the
+  ASCII run memcpy with sized unaligned stores measured -10% on the
+  focused accents row but left the full-suite accents row at -1% and
+  regressed IBM866 by 17% through code placement.
+- **Exact-width identity-run copy in UTF-16 case folding.** Sized stores
+  for one- to four-unit runs measured 5-10% slower on both case rows.
+- **Out-of-line lower-case body.** Moving only the simple lower
+  instantiation out of line cost the lower row 5-15%.

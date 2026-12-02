@@ -175,6 +175,28 @@ pub fn build(b: *std.Build) void {
     b.step("bench-case-build", "Build the focused case benchmark")
         .dependOn(&b.addInstallArtifact(case_bench, .{}).step);
 
+    const idna_bench = b.addExecutable(.{
+        .name = "icuz-idna-bench",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("bench/idna.zig"),
+            .target = target,
+            .optimize = .ReleaseFast,
+            .link_libc = true,
+            .imports = &.{
+                .{ .name = "icuz", .module = bench_icuz },
+            },
+        }),
+    });
+    const run_idna_bench = b.addRunArtifact(idna_bench);
+    if (b.args) |args| run_idna_bench.addArgs(args);
+    const idna_bench_step = b.step(
+        "bench-idna",
+        "Run focused IDNA microbenchmarks",
+    );
+    idna_bench_step.dependOn(&run_idna_bench.step);
+    b.step("bench-idna-build", "Build the focused IDNA benchmark")
+        .dependOn(&b.addInstallArtifact(idna_bench, .{}).step);
+
     const utf8_bench = b.addExecutable(.{
         .name = "icuz-utf8-bench",
         .root_module = b.createModule(.{
