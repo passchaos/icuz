@@ -1559,6 +1559,29 @@ fn sortKeyUtf8Decode(
                 }
                 continue;
             }
+            // Two-byte sequences dominate Latin-1 and Extended prose.
+            // Decode a run without the general decoder's length ladder; the
+            // fused quick check is incomplete after them, as in the scalar
+            // path.
+            if (text[cursor] >= 0xc2 and text[cursor] < 0xe0 and
+                cursor + 2 <= text.len)
+            {
+                while (cursor + 2 <= text.len and
+                    text[cursor] >= 0xc2 and text[cursor] < 0xe0)
+                {
+                    const first = text[cursor];
+                    const second = text[cursor + 1];
+                    if (!assume_valid and (second & 0xc0) != 0x80) {
+                        return error.InvalidUtf8;
+                    }
+                    stack_codepoints[count] = (@as(u21, first & 0x1f) << 6) |
+                        (second & 0x3f);
+                    count += 1;
+                    cursor += 2;
+                }
+                scan_complete = false;
+                continue;
+            }
             // Three-byte sequences dominate CJK sort keys. Decode a run of
             // them without the general decoder's length ladder; the branch
             // only runs when at least one sequence fits.
@@ -1649,6 +1672,25 @@ fn sortKeyUtf8Decode(
             if (cursor > ascii_start and scan_complete) {
                 nfd_scan.feedAsciiRun();
             }
+            continue;
+        }
+        if (text[cursor] >= 0xc2 and text[cursor] < 0xe0 and
+            cursor + 2 <= text.len)
+        {
+            while (cursor + 2 <= text.len and
+                text[cursor] >= 0xc2 and text[cursor] < 0xe0)
+            {
+                const first = text[cursor];
+                const second = text[cursor + 1];
+                if (!assume_valid and (second & 0xc0) != 0x80) {
+                    return error.InvalidUtf8;
+                }
+                codepoints.appendAssumeCapacity(
+                    (@as(u21, first & 0x1f) << 6) | (second & 0x3f),
+                );
+                cursor += 2;
+            }
+            scan_complete = false;
             continue;
         }
         if (text[cursor] >= 0xe0 and text[cursor] < 0xf0 and
