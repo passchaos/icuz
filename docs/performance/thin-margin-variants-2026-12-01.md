@@ -530,3 +530,34 @@ ladder.
   reproduced the sensitivity (Shift_JIS +11.5%, NFC Chinese +7.8%,
   isNormalized Chinese +8.0%), so the collateral is table placement
   rather than the encoder branch.
+
+## Fifteenth pass: shaping without the widening round trip
+
+Both attempts skipped the validating u16-to-u21 decode and the scalar
+u21-to-u16 encode. A stubbed-engine build put the general pipeline at
+1.07 ns/B of the 3.1 ns/B row, so the round trip looked like the last
+large lever.
+
+### Rejected
+
+- **Generic in-place u16 engine.** `shapeUnicode`, the generated-space
+  compaction, marker movers, edge-space scan, and buffer inversion were
+  made generic over the unit type, and a BMP-only direct pipeline
+  shaped in the caller's spare capacity. The conformance suite caught
+  one bug immediately: the logical output must keep leading and
+  trailing spaces in place and reverse only the middle, matching
+  `encodeUtf16AppendReversed`. After fixing that, all 15 shaping tests
+  passed, but the focused row moved only 3.10 to 3.03 ns/B: the direct
+  pipeline saved 0.38 ns/B (stub 1.07 to 0.69), while the u16 engine
+  ran about 0.36 ns/B slower than the u21 engine, cancelling it.
+- **u21 widen/narrow hybrid.** Keeping the proven u21 engine and
+  vectorizing only the widen and narrow passes (sixteen lanes, masking
+  the u21 padding bits before narrowing, reversing the middle with a
+  lane permute) saved 0.29 ns/B of pipeline (stub 1.07 to 0.78) and
+  moved the focused row 3.10 to 3.03 (-2.3%). In the full suite the
+  utf16 shaping rows improved 3.4-6.7% at the minima, but the layout
+  shift cost UCA Swedish (reuse) 4.77-5.01 to 5.01-5.14 (+5%) and
+  Arabic shaping (into) 3.94 to 4.29 (+8.7%), so the thinnest margin
+  would drop from 1.52x to 1.45x; the aggregate was neutral (mean
+  -0.07%, median 0.00%). The 191-line fast-path fork is not worth a
+  noise-level gain.
