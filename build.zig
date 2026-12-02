@@ -59,6 +59,38 @@ pub fn build(b: *std.Build) void {
     );
     verify_step.dependOn(&verify.step);
 
+    // Small self-contained programs that demonstrate the public API. They
+    // build with the default optimize mode so they stay debuggable.
+    const example_names = [_][]const u8{
+        "normalize",
+        "case",
+        "collation",
+        "charset",
+        "idna",
+        "properties",
+        "shape",
+    };
+    const examples_step = b.step("examples", "Build the example programs");
+    const run_examples_step = b.step(
+        "run-examples",
+        "Build and run the example programs",
+    );
+    for (example_names) |name| {
+        const example = b.addExecutable(.{
+            .name = b.fmt("example-{s}", .{name}),
+            .root_module = b.createModule(.{
+                .root_source_file = b.path(b.fmt("examples/{s}.zig", .{name})),
+                .target = target,
+                .optimize = optimize,
+                .imports = &.{
+                    .{ .name = "icuz", .module = mod },
+                },
+            }),
+        });
+        examples_step.dependOn(&b.addInstallArtifact(example, .{}).step);
+        run_examples_step.dependOn(&b.addRunArtifact(example).step);
+    }
+
     const bench_icuz = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
