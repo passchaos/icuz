@@ -480,3 +480,16 @@ ladder.
   (+7%), and windows-1252 to UTF-8 accents 0.661 to 0.706 (+7%), all
   consistent across the three alternating rounds. The trade is not
   worth a thin-row win.
+- **Head-word copy for short ASCII runs.** `perf record` put 19% of the
+  focused accents row in `memcpy` for three- to six-byte runs, and the
+  run scan had already loaded the eight-byte word containing the run
+  end. Writing that word into the reserved eight-byte slack removed the
+  call: the focused into row went 0.795 to 0.718 ns/B (-9.7%, stable
+  across four alternating rounds) and the allocating row 0.790 to 0.772
+  (-2.3%). In the full binary the same row moved the other way, 0.802
+  to 0.905 (+12.6%, variant stable at 0.903-0.914), while unrelated
+  rows moved both directions (Arabic shaping utf16 into -12.2%, UCA
+  Swedish reuse -5.9%, isNormalized ASCII +21.6%), so placement again
+  decided the full-suite result. The eight-byte store is safe because
+  `written` never exceeds the consumed input and the encoder reserves
+  `input.len + 8`, but a focused-only win does not survive the suite.
