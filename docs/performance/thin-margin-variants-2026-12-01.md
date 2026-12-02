@@ -389,3 +389,20 @@ and probed those rows.
   short identity runs measured sixty percent slower on both the fold
   and lower rows in the focused binary; a scalar map for runs of four
   or fewer was level. The existing `appendSlice` copy stays.
+
+## Ninth pass: two-byte UTF-8 run decode
+
+The collation UTF-8 decode had run decoders for ASCII and three-byte
+scalars but sent every two-byte scalar (Latin-1 and Extended prose,
+Hebrew, Arabic) through the general packed decoder and its length
+ladder.
+
+### Kept
+
+- **Two-byte run decoder.** C2..DF leads decode in a run with one
+  continuation check, matching the existing ASCII and three-byte run
+  decoders; the fused NFD quick check is marked incomplete after the
+  run, as in the scalar path. Full-suite minima: Swedish 4.92 -> 4.56
+  ns/B (-7.2%), German phonebook 5.37 -> 5.00 (-6.9%), Swedish (reuse)
+  4.76 -> 4.51 (-5.4%), mixed (reuse) 4.03 -> 3.83 (-5.0%). The UTF-16
+  rows are unchanged.
