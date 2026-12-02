@@ -439,3 +439,26 @@ ladder.
   for one- to four-unit runs measured 5-10% slower on both case rows.
 - **Out-of-line lower-case body.** Moving only the simple lower
   instantiation out of line cost the lower row 5-15%.
+
+## Eleventh pass: vectorized shaping encoder and A/B of the UTF-8 row
+
+### Rejected
+
+- **Sixteen-lane three-byte encoder in `encodeUtf8Append`.** The shaped
+  output is words of five or six presentation forms separated by spaces,
+  so a sixteen-scalar window almost never contains only three-byte
+  scalars. Building the lane vector and failing the range check costs
+  more than the scalar encode it replaces: paired full-suite rounds put
+  Arabic shaping (into) at 7.46 -> 8.27 ns/B (+10.8%) and 7.47 -> 8.26
+  (+10.5%), with the UTF-16 rows level (5.83 vs 5.82), so the regression
+  is in the encoder, not the machine. The host was loaded during the
+  run; the minima (4.08 base vs 8.26 variant) are not comparable across
+  rounds, but the same-round pairs are.
+  The probe also exposed a Zig 0.16 backend issue: the full bench
+  compiles the same `storeThreeByteScalars` calls, but the focused
+  `bench-shape-build` fails in ReleaseFast with "Assigned value does not
+  match type of forward declaration", and a standalone reproduction
+  fails the same way. A concrete wrapper, a `u16` lane build, and an
+  exact copy of the charset loop did not change it, so the trigger
+  depends on surrounding codegen context rather than the call shape.
+  That is a second reason to keep the scalar loop.
