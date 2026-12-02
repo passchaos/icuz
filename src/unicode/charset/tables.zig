@@ -84,22 +84,65 @@ pub fn singleByteForward(table_index: usize, byte: u8) ?u21 {
     return view.get(byte);
 }
 
+fn reverseAt(records: usize, count: usize, codepoint: u21) ?u8 {
+    var low: usize = 0;
+    var high: usize = count;
+    while (low < high) {
+        const mid = low + (high - low) / 2;
+        const value = readU16(records + mid * 3);
+        if (value == codepoint) return blob[records + mid * 3 + 2];
+        if (value < codepoint) low = mid + 1 else high = mid;
+    }
+    return null;
+}
+
+const reverse_table_count = readU16(single_byte_reverse.offset);
+
+/// Bit per single-byte table: set when every scalar in U+00C0..U+00FF maps
+/// to the byte with the same value. Accented Latin prose is dominated by C3
+/// pairs, and on these tables the encoder can form the byte from the
+/// continuation bits without a table lookup.
+const c3_identity_mask: std.meta.Int(.unsigned, reverse_table_count) = blk: {
+    @setEvalBranchQuota(1_000_000);
+    const base = single_byte_reverse.offset;
+    const table_count = readU16(base);
+    var mask: std.meta.Int(.unsigned, reverse_table_count) = 0;
+    for (0..table_count) |table_index| {
+        var records = base + 2 + table_count * 2;
+        var index: usize = 0;
+        while (index < table_index) : (index += 1) {
+            records += @as(usize, readU16(base + 2 + index * 2)) * 3;
+        }
+        const count = readU16(base + 2 + table_index * 2);
+        var identity = true;
+        for (0..64) |low| {
+            const codepoint: u21 = @intCast(0xC0 | low);
+            const byte = reverseAt(records, count, codepoint) orelse {
+                identity = false;
+                break;
+            };
+            if (byte != codepoint) {
+                identity = false;
+                break;
+            }
+        }
+        if (identity) {
+            mask |= @as(std.meta.Int(.unsigned, reverse_table_count), 1) <<
+                @intCast(table_index);
+        }
+    }
+    break :blk mask;
+};
+
 /// A resolved reverse table. Resolving once keeps the per-scalar lookup a
 /// plain binary search instead of re-walking every earlier table's count.
 pub const SingleByteTable = struct {
     records: usize,
     count: usize,
+    c3_identity: bool,
 
     pub fn reverse(self: SingleByteTable, codepoint: u21) ?u8 {
-        var low: usize = 0;
-        var high: usize = self.count;
-        while (low < high) {
-            const mid = low + (high - low) / 2;
-            const value = readU16(self.records + mid * 3);
-            if (value == codepoint) return blob[self.records + mid * 3 + 2];
-            if (value < codepoint) low = mid + 1 else high = mid;
-        }
-        return null;
+        return reverseAt(self.records, self.count, codepoint);
     }
 };
 
@@ -115,6 +158,7 @@ pub fn singleByteTableView(table_index: usize) ?SingleByteTable {
     return .{
         .records = records,
         .count = readU16(base + 2 + table_index * 2),
+        .c3_identity = (c3_identity_mask >> @intCast(table_index)) & 1 != 0,
     };
 }
 

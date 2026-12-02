@@ -293,6 +293,20 @@ fn encodeIntoKind(
         }
         if (cached) {
             const first = input[index];
+            // The C3 lead covers U+00C0..U+00FF. Latin-1-compatible tables
+            // map those scalars to the same byte, so the pair needs neither
+            // the pair cache nor the reverse table.
+            if (first == 0xC3 and resolved.table.c3_identity and
+                index + 2 <= input.len)
+            {
+                const second = input[index + 1];
+                if (second & 0xC0 == 0x80) {
+                    spare[written] = (second & 0x3F) | 0xC0;
+                    written += 1;
+                    index += 2;
+                    continue;
+                }
+            }
             if (first >= 0xC2 and first < 0xE0 and index + 2 <= input.len) {
                 const second = input[index + 1];
                 if (second & 0xC0 == 0x80) {
