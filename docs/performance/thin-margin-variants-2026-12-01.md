@@ -594,3 +594,16 @@ large lever.
   still calls the fused sink per scalar, and the added untailored test
   on every non-ASCII scalar offsets the saved index probes, so the scan
   stays as it was.
+
+## Eighteenth pass: identity pairs in the single-byte decoder
+
+### Rejected
+
+- **C3 identity decode shortcut and run interleave.** The windows-1252
+  to UTF-8 row already writes a precomputed four-byte UTF-8 expansion per
+  high byte, so the identity pair (0xC3, 0x80|(b&0x3F)) adds arithmetic
+  instead of removing a table read. The sixteen-byte interleave only
+  fires on consecutive high bytes, and accented prose has isolated ones.
+  Focused probe: 0.823-0.892 to 1.112-1.148 ns/B (+30%); gating the
+  wide block on a second high byte made it slightly worse. The expanded
+  table stays.
