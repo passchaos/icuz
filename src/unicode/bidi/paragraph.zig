@@ -12,6 +12,10 @@ const property_data = @import("data.zig");
 const resolver = @import("resolver.zig");
 const properties = @import("../properties.zig");
 
+comptime {
+    if (@import("builtin").is_test) _ = @import("paragraph_range_line_tests.zig");
+}
+
 pub const unicode_version = property_data.unicode_version;
 pub const Class = property_data.Class;
 pub const BaseDirection = resolver.BaseDirection;
@@ -46,6 +50,61 @@ pub const Scalar = resolver.Scalar;
 
 const block_alignment = resolver.block_alignment;
 
+const RangedInputs = struct {
+    classes: []const Class,
+    levels: []const u8,
+    source_to_input: []const usize,
+    input_to_source: []const usize,
+
+    const virtual = std.math.maxInt(usize);
+
+    fn deinit(self: *RangedInputs, allocator: std.mem.Allocator) void {
+        allocator.free(self.input_to_source);
+        allocator.free(self.source_to_input);
+        allocator.free(self.levels);
+        allocator.free(self.classes);
+        allocator.destroy(self);
+    }
+
+    fn lineBoundary(self: RangedInputs, source_index: usize) usize {
+        var input = if (source_index == 0) 0 else self.source_to_input[source_index - 1] + 1;
+        const next_source = if (source_index == self.source_to_input.len)
+            self.levels.len
+        else
+            self.source_to_input[source_index];
+        // A closure at a line cut belongs to the line containing the end of
+        // that range. The next line starts before any openings at the cut.
+        while (input < next_source) : (input += 1) {
+            switch (self.classes[input]) {
+                .pdi, .pdf => {},
+                else => break,
+            }
+        }
+        return input;
+    }
+
+    fn projectLevels(self: RangedInputs, levels: []u8, input_start: usize, scalar_start: usize, scalar_end: usize) []u8 {
+        const projected = levels[0 .. scalar_end - scalar_start];
+        // Source order is monotone in input indexes, so compaction can reuse
+        // the input slice without overwriting a level that is still needed.
+        for (projected, self.source_to_input[scalar_start..scalar_end]) |*level, input_index| {
+            level.* = levels[input_index - input_start];
+        }
+        return projected;
+    }
+
+    fn projectOrder(self: RangedInputs, order: []usize) []usize {
+        var count: usize = 0;
+        for (order) |input_index| {
+            const source_index = self.input_to_source[input_index];
+            if (source_index == virtual) continue;
+            order[count] = source_index;
+            count += 1;
+        }
+        return order[0..count];
+    }
+};
+
 pub const Paragraph = struct {
     allocator: std.mem.Allocator,
     base_level: u8,
@@ -56,11 +115,13 @@ pub const Paragraph = struct {
     /// empty when each slice is an independent exact allocation.
     block: []align(block_alignment.toByteUnits()) u8 = &.{},
     owner: Owner = .allocator,
+    ranged_inputs: ?*RangedInputs = null,
 
     const Owner = enum { allocator, borrowed };
 
     pub fn deinit(self: *Paragraph) void {
         if (self.owner == .allocator) {
+            if (self.ranged_inputs) |inputs| inputs.deinit(self.allocator);
             if (self.block.len != 0) {
                 self.allocator.free(self.block);
             } else {
@@ -83,6 +144,12 @@ pub const Paragraph = struct {
         var view = self;
         view.owner = .borrowed;
         return view;
+    }
+
+    /// Virtual controls participate in L2 before order is projected to source.
+    /// Callers that permute records should use visualOrderAndLevelsRetaining.
+    pub fn hasVirtualControls(self: Paragraph) bool {
+        return self.ranged_inputs != null;
     }
 
     pub fn scalarIndexForByte(self: Paragraph, byte_offset: usize) ?usize {
@@ -151,7 +218,8 @@ pub const Paragraph = struct {
     /// The returned view is `result.items`; it remains borrowed from `result`
     /// only until that list is mutated. This narrow no-X9-retention form lets
     /// direct glyph consumers apply L2 to their own parallel records without
-    /// materializing a scalar-index permutation.
+    /// materializing a scalar-index permutation for paragraphs without virtual
+    /// controls. With virtual controls, use visualOrderAndLevelsRetaining for L2.
     pub fn lineLevelsInto(
         self: Paragraph,
         allocator: std.mem.Allocator,
@@ -176,16 +244,34 @@ pub const Paragraph = struct {
         retained: []const usize,
         result: *std.ArrayList(u8),
     ) !void {
+        const input_start = try self.fillInputLineLevels(allocator, scalar_start, scalar_end, retained, result);
+        if (self.ranged_inputs) |inputs| {
+            result.items = inputs.projectLevels(result.items, input_start, scalar_start, scalar_end);
+        }
+    }
+
+    fn fillInputLineLevels(
+        self: Paragraph,
+        allocator: std.mem.Allocator,
+        scalar_start: usize,
+        scalar_end: usize,
+        retained: []const usize,
+        result: *std.ArrayList(u8),
+    ) !usize {
         if (scalar_start > scalar_end or scalar_end > self.levels.len) {
             return error.InvalidScalarRange;
         }
+        const input_start = if (self.ranged_inputs) |inputs| inputs.lineBoundary(scalar_start) else scalar_start;
+        const input_end = if (self.ranged_inputs) |inputs| inputs.lineBoundary(scalar_end) else scalar_end;
+        const classes = if (self.ranged_inputs) |inputs| inputs.classes else self.classes;
+        const levels = if (self.ranged_inputs) |inputs| inputs.levels else self.levels;
         result.clearRetainingCapacity();
         try result.appendSlice(
             allocator,
-            self.levels[scalar_start..scalar_end],
+            levels[input_start..input_end],
         );
         resetLineLevels(
-            self.classes[scalar_start..scalar_end],
+            classes[input_start..input_end],
             result.items,
             self.base_level,
         );
@@ -193,14 +279,13 @@ pub const Paragraph = struct {
             if (scalar_index < scalar_start or scalar_index >= scalar_end) {
                 return error.InvalidScalarRange;
             }
-            if (result.items[scalar_index - scalar_start] !=
-                resolver.removed_level)
-            {
-                continue;
+            const input_index = if (self.ranged_inputs) |inputs| inputs.source_to_input[scalar_index] else scalar_index;
+            const level = &result.items[input_index - input_start];
+            if (level.* == resolver.removed_level) {
+                level.* = self.inheritedLevel(levels, input_index);
             }
-            result.items[scalar_index - scalar_start] =
-                self.inheritedLevel(scalar_index);
         }
+        return input_start;
     }
 
     /// Returns scalar indexes in L2 visual order for one resolved line.
@@ -254,7 +339,7 @@ pub const Paragraph = struct {
         levels: *std.ArrayList(u8),
         order: *std.ArrayList(usize),
     ) !void {
-        try self.fillLineLevelsRetaining(
+        const input_start = try self.fillInputLineLevels(
             allocator,
             scalar_start,
             scalar_end,
@@ -269,13 +354,17 @@ pub const Paragraph = struct {
         try order.ensureTotalCapacity(allocator, retained_count);
         for (levels.items, 0..) |level, index| {
             if (level == resolver.removed_level) continue;
-            order.appendAssumeCapacity(scalar_start + index);
+            order.appendAssumeCapacity(input_start + index);
         }
         reorderVisual(
             order.items,
             levels.items,
-            scalar_start,
+            input_start,
         );
+        if (self.ranged_inputs) |inputs| {
+            order.items = inputs.projectOrder(order.items);
+            levels.items = inputs.projectLevels(levels.items, input_start, scalar_start, scalar_end);
+        }
     }
 
     pub fn fullVisualOrder(
@@ -323,13 +412,22 @@ pub const Paragraph = struct {
         text: []const u8,
         options: ReorderOptions,
     ) error{ InvalidUtf8, OutOfMemory }![]u8 {
-        const display_levels = try allocator.dupe(u8, self.levels);
+        const classes = if (self.ranged_inputs) |inputs| inputs.classes else self.classes;
+        const levels = if (self.ranged_inputs) |inputs| inputs.levels else self.levels;
+        const display_levels = try allocator.dupe(u8, levels);
         defer allocator.free(display_levels);
         resolver.assignDisplayLevels(
-            self.classes,
+            classes,
             display_levels,
             self.base_level,
         );
+        if (self.ranged_inputs) |inputs| {
+            const order = try fullOrderAlloc(allocator, display_levels.len, display_levels);
+            defer allocator.free(order);
+            const source_order = inputs.projectOrder(order);
+            const source_levels = inputs.projectLevels(display_levels, 0, 0, self.scalars.len);
+            return emitReorderedScalars(allocator, text, self.scalars, source_levels, source_order, options);
+        }
         return reorderLevelsAlloc(
             allocator,
             text,
@@ -339,11 +437,11 @@ pub const Paragraph = struct {
         );
     }
 
-    fn inheritedLevel(self: Paragraph, scalar_index: usize) u8 {
+    fn inheritedLevel(self: Paragraph, levels: []const u8, scalar_index: usize) u8 {
         var previous = scalar_index;
         while (previous > 0) {
             previous -= 1;
-            const level = self.levels[previous];
+            const level = levels[previous];
             if (level != resolver.removed_level) return level;
         }
         return self.base_level;
@@ -360,12 +458,27 @@ pub fn reorderLevelsAlloc(
     levels: []const u8,
     options: Paragraph.ReorderOptions,
 ) error{ InvalidUtf8, OutOfMemory }![]u8 {
-    const count = scalars.len;
-    const order = try allocator.alloc(usize, count);
+    const order = try fullOrderAlloc(allocator, scalars.len, levels);
     defer allocator.free(order);
+    return emitReorderedScalars(allocator, text, scalars, levels, order, options);
+}
+
+fn fullOrderAlloc(allocator: std.mem.Allocator, count: usize, levels: []const u8) error{OutOfMemory}![]usize {
+    const order = try allocator.alloc(usize, count);
     for (order, 0..) |*value, index| value.* = index;
     reorderVisual(order, levels, 0);
+    return order;
+}
 
+fn emitReorderedScalars(
+    allocator: std.mem.Allocator,
+    text: []const u8,
+    scalars: []const Scalar,
+    levels: []const u8,
+    order: []const usize,
+    options: Paragraph.ReorderOptions,
+) error{ InvalidUtf8, OutOfMemory }![]u8 {
+    const count = scalars.len;
     // Units are scalars, or base+mark clusters when keeping combining
     // marks. Output reversal flips unit order, never a cluster's interior.
     var units = std.ArrayList(usize).empty;
@@ -739,7 +852,7 @@ pub fn resolveWithRanges(
         u8,
         expanded_scalars.items.len,
     );
-    defer allocator.free(expanded_levels);
+    errdefer allocator.free(expanded_levels);
     var scratch = resolver.Scratch.init(allocator);
     defer scratch.deinit();
     const base_level = try scratch.resolve(
@@ -754,16 +867,32 @@ pub fn resolveWithRanges(
     errdefer allocator.free(classes);
     const levels = try allocator.alloc(u8, scalars.len);
     errdefer allocator.free(levels);
+    const input_to_source = try allocator.alloc(usize, expanded_levels.len);
+    errdefer allocator.free(input_to_source);
+    @memset(input_to_source, RangedInputs.virtual);
     for (source_input_indices.items, 0..) |input_index, scalar_index| {
         classes[scalar_index] = expanded_classes.items[input_index];
         levels[scalar_index] = expanded_levels[input_index];
+        input_to_source[input_index] = scalar_index;
     }
+    const input_classes = try expanded_classes.toOwnedSlice(allocator);
+    errdefer allocator.free(input_classes);
+    const source_to_input = try source_input_indices.toOwnedSlice(allocator);
+    errdefer allocator.free(source_to_input);
+    const inputs = try allocator.create(RangedInputs);
+    inputs.* = .{
+        .classes = input_classes,
+        .levels = expanded_levels,
+        .source_to_input = source_to_input,
+        .input_to_source = input_to_source,
+    };
     return .{
         .allocator = allocator,
         .base_level = base_level,
         .scalars = scalars,
         .classes = classes,
         .levels = levels,
+        .ranged_inputs = inputs,
     };
 }
 
