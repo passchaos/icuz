@@ -8,6 +8,7 @@
 //! perform display-specific or language-specific reordering.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const scalar = @import("../scalar/root.zig");
 const combining_class = @import("../canonical/combining_class.zig");
 const decomposition = @import("../canonical/decomposition.zig");
@@ -1464,15 +1465,27 @@ fn normalizeFusedInto(
     return true;
 }
 
-/// Specialize the fused scan per form so quick-check shifts, inert slots,
-/// and the compose/compatibility switches fold to constants. Cache-line
-/// aligned so the inlined loops keep their layout as unrelated code grows.
-fn normalizeFused(
+// WebAssembly has no function alignment. Keep the native scan aligned so
+// the inlined loops retain their layout as unrelated code grows.
+const normalizeFused = if (builtin.cpu.arch.isWasm()) normalizeFusedImpl else normalizeFusedAligned;
+
+fn normalizeFusedAligned(
     allocator: std.mem.Allocator,
     text: []const u8,
     form: Form,
     output: *std.ArrayList(u8),
 ) align(64) Error!bool {
+    return @call(.always_inline, normalizeFusedImpl, .{ allocator, text, form, output });
+}
+
+/// Specialize the fused scan per form so quick-check shifts, inert slots,
+/// and the compose/compatibility switches fold to constants.
+fn normalizeFusedImpl(
+    allocator: std.mem.Allocator,
+    text: []const u8,
+    form: Form,
+    output: *std.ArrayList(u8),
+) Error!bool {
     return switch (form) {
         inline else => |specialized| normalizeFusedInto(
             specialized,
@@ -5263,7 +5276,7 @@ threadlocal var compose_cache: [compose_cache_len]ComposeCacheEntry =
 
 fn composePairCached(starter: u21, combining: u21) ?u21 {
     const key = (@as(u64, starter) << 21) | @as(u64, combining);
-    const slot = (key *% 0x9E37_79B9_7F4A_7C15) >> 58;
+    const slot: usize = @intCast((key *% 0x9E37_79B9_7F4A_7C15) >> 58);
     const entry = &compose_cache[slot];
     if (entry.key == key) {
         return if (entry.value == 0) null else @intCast(entry.value);
