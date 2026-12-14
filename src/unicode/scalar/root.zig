@@ -3,6 +3,7 @@
 const std = @import("std");
 
 pub const validate = @import("validate.zig");
+pub const SourceScalar = @import("source_scalar.zig").SourceScalar;
 
 pub const Decoded = struct {
     codepoint: u21,

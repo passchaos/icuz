@@ -1,9 +1,9 @@
-//! UTF-8 paragraph facade and per-line UAX #9 reordering.
+//! UTF-8 and native-scalar paragraph facade and per-line UAX #9 reordering.
 //!
 //! Resolution is scalar-indexed so public maps remain compact. Line operations
-//! take scalar ranges whose boundaries must coincide with decoded UTF-8
-//! scalars; callers such as paragraph layout derive those ranges from source
-//! byte offsets.
+//! take scalar item ranges. Native source-free U+FFFC objects participate as
+//! ordinary scalars while attribute-authored formatting controls stay hidden
+//! from the public maps.
 
 const std = @import("std");
 
@@ -13,7 +13,10 @@ const resolver = @import("resolver.zig");
 const properties = @import("../properties.zig");
 
 comptime {
-    if (@import("builtin").is_test) _ = @import("paragraph_range_line_tests.zig");
+    if (@import("builtin").is_test) {
+        _ = @import("paragraph_range_line_tests.zig");
+        _ = @import("paragraph_scalar_range_tests.zig");
+    }
 }
 
 pub const unicode_version = property_data.unicode_version;
@@ -677,6 +680,68 @@ pub fn resolve(
     };
 }
 
+/// Resolve native scalar items without encoding them into a temporary string.
+///
+/// Positive spans must cover the original source exactly. Source-free U+FFFC
+/// items may precede an authored scalar at the same byte start or follow the
+/// source at EOF. Every item keeps its original scalar index, including those
+/// with no source bytes. The returned paragraph owns a copy of the input.
+pub fn resolveScalars(
+    allocator: std.mem.Allocator,
+    scalars: []const Scalar,
+    source_len: usize,
+    base_direction: BaseDirection,
+) !Paragraph {
+    try validateScalarSource(scalars, source_len);
+    return resolveScalarsValidated(allocator, scalars, base_direction);
+}
+
+fn resolveScalarsValidated(
+    allocator: std.mem.Allocator,
+    source: []const Scalar,
+    base_direction: BaseDirection,
+) !Paragraph {
+    const count = source.len;
+    const block_len = std.math.mul(usize, count, @sizeOf(Scalar) + 2) catch
+        return error.OutOfMemory;
+    const scalar_bytes = count * @sizeOf(Scalar);
+    const block = try allocator.alignedAlloc(u8, block_alignment, block_len);
+    errdefer allocator.free(block);
+    const scalars = std.mem.bytesAsSlice(Scalar, block[0..scalar_bytes]);
+    @memcpy(scalars, source);
+    const classes = std.mem.bytesAsSlice(Class, block[scalar_bytes..][0..count]);
+    const levels: []u8 = block[scalar_bytes + count ..][0..count];
+    for (scalars, classes) |scalar, *class| class.* = classForCodepoint(scalar.codepoint);
+    var scratch = resolver.Scratch.init(allocator);
+    defer scratch.deinit();
+    const base_level = try scratch.resolve(scalars, classes, levels, base_direction);
+    return .{
+        .allocator = allocator,
+        .base_level = base_level,
+        .scalars = scalars,
+        .classes = classes,
+        .levels = levels,
+        .block = block,
+    };
+}
+
+fn validateScalarSource(scalars: []const Scalar, source_len: usize) !void {
+    try scalar_value.SourceScalar.validateView(scalars);
+    var byte_end: usize = 0;
+    for (scalars) |scalar| {
+        // Shared scalar validation permits sparse source views; an owning
+        // paragraph instead covers one complete original source span.
+        if (scalar.byte_start != byte_end or
+            scalar.byte_start > source_len or
+            scalar.byte_len > source_len - scalar.byte_start)
+        {
+            return error.InvalidSourceMapping;
+        }
+        byte_end += scalar.byte_len;
+    }
+    if (byte_end != source_len) return error.InvalidSourceMapping;
+}
+
 /// Resolve the first-strong paragraph direction without allocating a full
 /// paragraph. Characters inside isolates do not select the outer direction.
 pub fn direction(text: []const u8) error{InvalidUtf8}!BaseDirection {
@@ -766,6 +831,50 @@ pub fn resolveWithRanges(
 
     var scalar_list = std.ArrayList(Scalar).empty;
     defer scalar_list.deinit(allocator);
+    var cursor: usize = 0;
+    while (cursor < text.len) {
+        const start = cursor;
+        const codepoint = decodeValid(text, &cursor);
+        try scalar_list.append(allocator, .{
+            .codepoint = codepoint,
+            .byte_start = start,
+            .byte_len = @intCast(cursor - start),
+        });
+    }
+    return resolveScalarRangesValidated(allocator, scalar_list.items, text.len, base_direction, ranges);
+}
+
+/// Resolve native scalar items with attribute-authored bidi formatting.
+///
+/// Range starts precede all source-free objects anchored at that byte offset.
+/// Non-EOF ends also precede boundary objects, assigning them to the following
+/// style. An EOF end follows terminal objects. A zero-byte range is useful only
+/// at EOF when it encloses terminal objects (including an object-only source).
+/// Nested formatting belongs in one range's outermost-to-innermost `modes`;
+/// separate ranges must not overlap in either source bytes or scalar items.
+/// The returned paragraph owns its original scalar items and projected arrays.
+pub fn resolveScalarsWithRanges(
+    allocator: std.mem.Allocator,
+    scalars: []const Scalar,
+    source_len: usize,
+    base_direction: BaseDirection,
+    ranges: []const Range,
+) !Paragraph {
+    try validateScalarSource(scalars, source_len);
+    if (ranges.len == 0) return resolveScalarsValidated(allocator, scalars, base_direction);
+    try validateScalarRanges(scalars, source_len, ranges);
+    return resolveScalarRangesValidated(allocator, scalars, source_len, base_direction, ranges);
+}
+
+/// The shared UAX #9 input builder operates on source scalar item indexes.
+/// UTF-8 decoding and native source-span validation are entry-point concerns.
+fn resolveScalarRangesValidated(
+    allocator: std.mem.Allocator,
+    source: []const Scalar,
+    source_len: usize,
+    base_direction: BaseDirection,
+    ranges: []const Range,
+) !Paragraph {
     var expanded_scalars = std.ArrayList(Scalar).empty;
     defer expanded_scalars.deinit(allocator);
     var expanded_classes = std.ArrayList(Class).empty;
@@ -775,12 +884,11 @@ pub fn resolveWithRanges(
 
     var range_index: usize = 0;
     var active: ?Range = null;
-    var cursor: usize = 0;
-    while (cursor < text.len) {
-        const start = cursor;
-        const codepoint = decodeValid(text, &cursor);
+    var active_end: usize = 0;
+    var next_start = scalarRangeBoundary(source, source_len, ranges[0].byte_start, false).?;
+    for (source, 0..) |scalar, scalar_index| {
         if (active) |range| {
-            if (range.byteEnd() == start) {
+            if (active_end == scalar_index) {
                 try appendClosures(
                     &expanded_scalars,
                     &expanded_classes,
@@ -791,7 +899,7 @@ pub fn resolveWithRanges(
             }
         }
         if (range_index < ranges.len and
-            ranges[range_index].byte_start == start)
+            next_start == scalar_index)
         {
             const range = ranges[range_index];
             try appendOpenings(
@@ -801,28 +909,23 @@ pub fn resolveWithRanges(
                 range.modes,
             );
             active = range;
+            active_end = scalarRangeBoundary(source, source_len, range.byteEnd(), true).?;
             range_index += 1;
+            if (range_index < ranges.len) {
+                next_start = scalarRangeBoundary(source, source_len, ranges[range_index].byte_start, false).?;
+            }
         }
-        try scalar_list.append(allocator, .{
-            .codepoint = codepoint,
-            .byte_start = start,
-            .byte_len = @intCast(cursor - start),
-        });
         try source_input_indices.append(
             allocator,
             expanded_classes.items.len,
         );
-        const class = property_data.class(codepoint);
-        try expanded_scalars.append(allocator, .{
-            .codepoint = codepoint,
-            .byte_start = start,
-            .byte_len = @intCast(cursor - start),
-        });
+        const class = classForCodepoint(scalar.codepoint);
+        try expanded_scalars.append(allocator, scalar);
         try expanded_classes.append(allocator, class);
         // UAX #9 resets explicit state at a paragraph separator. Reopen an
         // attributed range that continues into the following paragraph.
         if (class == .b) if (active) |range| {
-            if (cursor < range.byteEnd()) {
+            if (scalar_index + 1 < active_end) {
                 try appendClosures(
                     &expanded_scalars,
                     &expanded_classes,
@@ -861,7 +964,7 @@ pub fn resolveWithRanges(
         expanded_levels,
         base_direction,
     );
-    const scalars = try scalar_list.toOwnedSlice(allocator);
+    const scalars = try allocator.dupe(Scalar, source);
     errdefer allocator.free(scalars);
     const classes = try allocator.alloc(Class, scalars.len);
     errdefer allocator.free(classes);
@@ -894,6 +997,41 @@ pub fn resolveWithRanges(
         .levels = levels,
         .ranged_inputs = inputs,
     };
+}
+
+fn validateScalarRanges(scalars: []const Scalar, source_len: usize, ranges: []const Range) !void {
+    var previous_byte_end: usize = 0;
+    var previous_scalar_end: usize = 0;
+    for (ranges) |range| {
+        if (range.modes.len == 0 or range.byte_start < previous_byte_end or
+            range.byte_start > source_len or range.byte_len > source_len - range.byte_start)
+        {
+            return error.InvalidBidiRange;
+        }
+        const start = scalarRangeBoundary(scalars, source_len, range.byte_start, false) orelse
+            return error.InvalidBidiRange;
+        const end = scalarRangeBoundary(scalars, source_len, range.byteEnd(), true) orelse
+            return error.InvalidBidiRange;
+        if (start < previous_scalar_end or start >= end) return error.InvalidBidiRange;
+        previous_byte_end = range.byteEnd();
+        previous_scalar_end = end;
+    }
+}
+
+fn scalarRangeBoundary(scalars: []const Scalar, source_len: usize, byte_offset: usize, end: bool) ?usize {
+    if (byte_offset > source_len) return null;
+    if (end and byte_offset == source_len) return scalars.len;
+    var low: usize = 0;
+    var high = scalars.len;
+    while (low < high) {
+        const mid = low + (high - low) / 2;
+        if (scalars[mid].byte_start < byte_offset) {
+            low = mid + 1;
+        } else high = mid;
+    }
+    if (low < scalars.len and scalars[low].byte_start == byte_offset) return low;
+    if (byte_offset == source_len) return low;
+    return null;
 }
 
 pub fn validateRanges(text: []const u8, ranges: []const Range) !void {

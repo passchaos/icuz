@@ -24,7 +24,9 @@ pub const Significant = struct {
     next: usize,
 };
 
-const Lookahead = struct {
+/// The first two LB9-significant scalars after a boundary's right scalar.
+/// Traversal may use UTF-8 bytes or source atoms; rule evaluation is identical.
+pub const Lookahead = struct {
     first: ?Significant = null,
     second: ?Significant = null,
 };
@@ -315,7 +317,29 @@ pub fn decide(
     raw_properties: Properties,
     effective: ?*const Significant,
 ) ?BreakKind {
-    if (current_start == 0) return null; // LB2.
+    return decideWithLookahead(
+        Utf8Lookahead{ .text = text },
+        state,
+        current_start == 0,
+        current_next,
+        raw_properties,
+        effective,
+    );
+}
+
+/// Shared UAX #14 evaluator for byte and scalar traversal. `source.lookahead`
+/// receives the traversal position after the right scalar and its LB9 base;
+/// it is called only by rules that need future significant scalars. `is_start`
+/// refers to the first atom, independently of its source byte coordinate.
+pub fn decideWithLookahead(
+    source: anytype,
+    state: *const StreamState,
+    is_start: bool,
+    current_next: usize,
+    raw_properties: Properties,
+    effective: ?*const Significant,
+) ?BreakKind {
+    if (is_start) return null; // LB2.
     if (asciiCommonDecision(state, raw_properties.class)) |fast| {
         return fast.kind;
     }
@@ -449,7 +473,7 @@ pub fn decide(
     if (right_class == .quotation and
         right.properties.category == .final_punctuation and
         isFinalQuotationFollower(nextClass(
-            text,
+            source,
             current_next,
             right.class,
             &lookahead_cache,
@@ -459,7 +483,7 @@ pub fn decide(
     }
     if (left.class == .space and right_class == .infix_separator and
         nextClass(
-            text,
+            source,
             current_next,
             right.class,
             &lookahead_cache,
@@ -482,7 +506,7 @@ pub fn decide(
     if (right_class == .quotation and !left.properties.east_asian) return null;
     if (right_class == .quotation and
         !nextIsEastAsian(
-            text,
+            source,
             current_next,
             right.class,
             &lookahead_cache,
@@ -524,7 +548,7 @@ pub fn decide(
         startsNumericExpression(
             right_class,
             ensureLookahead(
-                text,
+                source,
                 current_next,
                 right.class,
                 &lookahead_cache,
@@ -547,7 +571,7 @@ pub fn decide(
         (right_class == .aksara or right.codepoint == 0x25cc)) return null;
     if (isAksaraBaseEntry(left) and isAksaraBase(right) and
         nextClass(
-            text,
+            source,
             current_next,
             right.class,
             &lookahead_cache,
@@ -785,35 +809,47 @@ fn lookaheadSignificant(
     return result;
 }
 
-fn ensureLookahead(
+const Utf8Lookahead = struct {
     text: []const u8,
+
+    pub fn lookahead(
+        self: Utf8Lookahead,
+        offset: usize,
+        initial_lb9_base: BreakClass,
+    ) Lookahead {
+        return lookaheadSignificant(self.text, offset, initial_lb9_base);
+    }
+};
+
+fn ensureLookahead(
+    source: anytype,
     offset: usize,
     initial_lb9_base: BreakClass,
     cache: *?Lookahead,
 ) Lookahead {
     if (cache.* == null) {
-        cache.* = lookaheadSignificant(text, offset, initial_lb9_base);
+        cache.* = source.lookahead(offset, initial_lb9_base);
     }
     return cache.*.?;
 }
 
 fn nextClass(
-    text: []const u8,
+    source: anytype,
     offset: usize,
     initial_lb9_base: BreakClass,
     cache: *?Lookahead,
 ) ?BreakClass {
-    const lookahead = ensureLookahead(text, offset, initial_lb9_base, cache);
+    const lookahead = ensureLookahead(source, offset, initial_lb9_base, cache);
     return if (lookahead.first) |entry| entry.class else null;
 }
 
 fn nextIsEastAsian(
-    text: []const u8,
+    source: anytype,
     offset: usize,
     initial_lb9_base: BreakClass,
     cache: *?Lookahead,
 ) bool {
-    const lookahead = ensureLookahead(text, offset, initial_lb9_base, cache);
+    const lookahead = ensureLookahead(source, offset, initial_lb9_base, cache);
     return lookahead.first != null and lookahead.first.?.properties.east_asian;
 }
 

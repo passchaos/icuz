@@ -96,6 +96,7 @@ pub const canonical = struct {
 
 test {
     _ = unicode;
+    _ = line_break;
     _ = spoof;
     _ = search;
     _ = locale;

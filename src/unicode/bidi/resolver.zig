@@ -18,14 +18,9 @@ pub const BaseDirection = enum {
     auto,
 };
 
-/// One decoded scalar of the paragraph under resolution. The resolver only
-/// reads `codepoint`; the byte fields carry source coordinates for the owning
-/// paragraph facade.
-pub const Scalar = struct {
-    codepoint: u21,
-    byte_start: usize,
-    byte_len: u3,
-};
+/// Shared source atom; resolution reads codepoints and preserves original
+/// byte coordinates, including zero-length native inline object anchors.
+pub const Scalar = @import("../scalar/root.zig").SourceScalar;
 
 const Override = enum {
     neutral,
