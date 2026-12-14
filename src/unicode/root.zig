@@ -479,6 +479,7 @@ pub const DateParseDefaults = dates_mod.ParseDefaults;
 pub const DefaultCalendar = calendar_preferences_mod.Calendar;
 pub const defaultCalendarForRegion = calendar_preferences_mod.forRegion;
 pub const defaultCalendarForLocale = calendar_preferences_mod.forLocale;
+pub const calendarPreferencesForRegion = calendar_preferences_mod.preferencesForRegion;
 pub const CalendarField = dates_mod.CalendarField;
 pub const DateSymbolType = dates_mod.DateSymbolType;
 pub const dateSymbolCount = dates_mod.dateSymbolCount;
@@ -535,6 +536,7 @@ pub const minimizeLocaleAlloc = likely_subtags_mod.minimizeAlloc;
 pub const MinimizeOptions = likely_subtags_mod.MinimizeOptions;
 pub const minimizeLocaleWithOptionsAlloc =
     likely_subtags_mod.minimizeWithOptionsAlloc;
+pub const regionForLocale = likely_subtags_mod.regionForLocale;
 pub const canonicalizeLocaleAlloc = locale_mod.canonicalizeAlloc;
 pub const Locale = locale_mod.Locale;
 pub const localeIsRightToLeft = locale_mod.isRightToLeft;

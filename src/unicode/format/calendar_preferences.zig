@@ -40,6 +40,28 @@ pub fn forLocale(locale_name: []const u8) Calendar {
     return forRegion(region);
 }
 
+const default_preferences = [_][]const u8{"gregorian"};
+
+/// CLDR calendar preference list for a territory, in CLDR order.
+///
+/// Names are returned verbatim, including calendars this library cannot
+/// format (for example `islamic-rgsa`), so callers that mirror CLDR such as
+/// `Intl.Locale.prototype.getCalendars` can return the exact list.
+pub fn preferencesForRegion(region: []const u8) []const []const u8 {
+    var low: usize = 0;
+    var high = data.preferences.len;
+    while (low < high) {
+        const middle = low + (high - low) / 2;
+        const preference = data.preferences[middle];
+        switch (std.mem.order(u8, preference.region, region)) {
+            .lt => low = middle + 1,
+            .gt => high = middle,
+            .eq => return preference.calendars,
+        }
+    }
+    return &default_preferences;
+}
+
 fn calendarFromName(name: []const u8) ?Calendar {
     const names = [_]struct { name: []const u8, calendar: Calendar }{
         .{ .name = "gregorian", .calendar = .gregorian },
@@ -76,4 +98,21 @@ test "default calendar preferences" {
     try testing.expectEqual(Calendar.gregorian, forLocale("ar-SA"));
     try testing.expectEqual(Calendar.gregorian, forLocale("en-US"));
     try testing.expectEqual(Calendar.gregorian, forLocale("und"));
+}
+
+test "calendar preference lists keep CLDR order and names" {
+    const testing = @import("std").testing;
+    const th = preferencesForRegion("TH");
+    try testing.expectEqualStrings("buddhist", th[0]);
+    try testing.expectEqualStrings("gregorian", th[1]);
+    const sa = preferencesForRegion("SA");
+    try testing.expectEqualStrings("gregorian", sa[0]);
+    try testing.expectEqualStrings("islamic-umalqura", sa[1]);
+    try testing.expectEqualStrings("islamic-rgsa", sa[3]);
+    const us = preferencesForRegion("US");
+    try testing.expectEqual(@as(usize, 1), us.len);
+    try testing.expectEqualStrings("gregorian", us[0]);
+    const unknown = preferencesForRegion("QQ");
+    try testing.expectEqual(@as(usize, 1), unknown.len);
+    try testing.expectEqualStrings("gregorian", unknown[0]);
 }
