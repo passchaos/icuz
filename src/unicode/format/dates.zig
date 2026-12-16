@@ -84,6 +84,82 @@ pub fn formatPatternFieldsAlloc(
     );
 }
 
+/// Format a custom CLDR pattern with non-Gregorian calendar fields and report
+/// the byte range of every expanded pattern field in `fields`.
+pub fn formatPatternFieldsInCalendarAlloc(
+    allocator: std.mem.Allocator,
+    pattern: []const u8,
+    date_time: DateTime,
+    locale_name: []const u8,
+    zone_name: []const u8,
+    calendar: calendar_mod.Calendar,
+    fields: *std.ArrayList(DateFieldPosition),
+) Error![]u8 {
+    var locale_storage: data.Locale = undefined;
+    const locale = resolveLocale(locale_name, &locale_storage) orelse
+        findLocale("en").?;
+    return formatPatternWithLocaleFields(
+        allocator,
+        pattern,
+        date_time,
+        locale,
+        locale_name,
+        .{ .label = zone_name },
+        calendarOverrides(locale_name, calendar, date_time),
+        fields,
+    );
+}
+
+/// Calendar-specific CLDR date pattern for a style, or null when the locale
+/// has no calendar-specific data (callers fall back to `datePatternForStyle`).
+pub fn calendarPattern(
+    locale_name: []const u8,
+    calendar: calendar_mod.Calendar,
+    style: Style,
+) ?[]const u8 {
+    const calendar_style: calendars.Style = switch (style) {
+        .full => .full,
+        .long => .long,
+        .medium => .medium,
+        .short => .short,
+    };
+    return calendars.pattern(locale_name, @intFromEnum(calendar), calendar_style);
+}
+
+/// Locale Gregorian date pattern for a style.
+pub fn datePatternForStyle(locale_name: []const u8, style: Style) []const u8 {
+    var locale_storage: data.Locale = undefined;
+    const locale = resolveLocale(locale_name, &locale_storage) orelse
+        findLocale("en").?;
+    return switch (style) {
+        .full => locale.date_full,
+        .long => locale.date_long,
+        .medium => locale.date_medium,
+        .short => locale.date_short,
+    };
+}
+
+/// Locale time pattern for a style.
+pub fn timePatternForStyle(locale_name: []const u8, style: Style) []const u8 {
+    var locale_storage: data.Locale = undefined;
+    const locale = resolveLocale(locale_name, &locale_storage) orelse
+        findLocale("en").?;
+    return switch (style) {
+        .full => locale.time_full,
+        .long => locale.time_long,
+        .medium => locale.time_medium,
+        .short => locale.time_short,
+    };
+}
+
+/// Locale date-time glue pattern (`{1}` date, `{0}` time) for a date skeleton.
+pub fn dateTimeGlueFor(locale_name: []const u8, date_skeleton: []const u8) []const u8 {
+    var locale_storage: data.Locale = undefined;
+    const locale = resolveLocale(locale_name, &locale_storage) orelse
+        findLocale("en").?;
+    return dateTimeGlue(locale, date_skeleton);
+}
+
 /// Format a date using the locale's full/long/medium/short date pattern.
 pub fn formatDateAlloc(
     allocator: std.mem.Allocator,
@@ -372,6 +448,14 @@ fn skeletonFieldDistance(request: []const u8, candidate: []const u8, letter: u8)
         candidate_width - request_width;
 }
 
+/// Weekday skeleton letters `E`, `c` and `e` are aliases: a request for `EEEE`
+/// must widen a matched pattern that spells the weekday as `ccc`.
+fn requestedWeekdayWidth(skeleton: []const u8) ?u8 {
+    return requestedWidth(skeleton, 'E') orelse
+        requestedWidth(skeleton, 'c') orelse
+        requestedWidth(skeleton, 'e');
+}
+
 fn requestedWidth(canonical: []const u8, letter: u8) ?u8 {
     var index: usize = 0;
     while (index < canonical.len) {
@@ -436,13 +520,26 @@ fn adjustSkeletonWidths(
         while (end < pattern.len and pattern[end] == byte) end += 1;
         const pattern_width = end - index;
         var width = pattern_width;
-        const letter: u8 = if (byte == 'L') 'M' else byte;
+        const letter: u8 = if (byte == 'L')
+            'M'
+        else if (byte == 'c' or byte == 'e')
+            'E'
+        else
+            byte;
         if (!fixedWidthField(byte)) {
-            if (requestedWidth(canonical, letter)) |requested_raw| {
+            const requested_width = if (letter == 'E')
+                requestedWeekdayWidth(canonical)
+            else
+                requestedWidth(canonical, letter);
+            if (requested_width) |requested_raw| {
                 var requested = requested_raw;
                 if (letter == 'E' and requested < 3) requested = 3;
                 var adjust = true;
-                if (requestedWidth(matched, letter)) |matched_raw| {
+                const matched_width = if (letter == 'E')
+                    requestedWeekdayWidth(matched)
+                else
+                    requestedWidth(matched, letter);
+                if (matched_width) |matched_raw| {
                     var matched_length = matched_raw;
                     if (letter == 'E' and matched_length < 3) matched_length = 3;
                     if (matched_length == requested) adjust = false;
