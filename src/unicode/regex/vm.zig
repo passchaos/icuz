@@ -593,7 +593,7 @@ pub const Runner = struct {
         return &state.workspace.?;
     }
 
-    fn ensureBackendSearch(self: *Runner) error{OutOfMemory}!*regexz.ReplaceWorkspace {
+    fn ensureBackendSearch(self: *Runner) regexz.Error!*regexz.ReplaceWorkspace {
         const state = &self.backend_state.?;
         if (state.search == null) {
             const search = try self.allocator.create(regexz.ReplaceWorkspace);
@@ -611,12 +611,16 @@ pub const Runner = struct {
     fn backendMatches(self: *Runner) Error!?bool {
         const backend = self.backend.?;
         const region = self.text[self.region_start..self.region_end];
-        const matched = if (backend.program.extended)
-            (try self.ensureBackendSearch()).fullMatch(region) catch |err| switch (err) {
+        const matched = if (backend.program.extended) blk: {
+            const search = self.ensureBackendSearch() catch |err| switch (err) {
                 error.OutOfMemory => return error.OutOfMemory,
                 else => return null,
-            }
-        else
+            };
+            break :blk search.fullMatch(region) catch |err| switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
+                else => return null,
+            };
+        } else
             (try self.ensureBackendWorkspace()).matchesBorrowed(&backend.program, region);
         if (matched) {
             self.captures[0] = self.region_start;

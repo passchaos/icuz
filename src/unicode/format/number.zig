@@ -47,7 +47,7 @@ pub const Style = enum { decimal, percent, currency, scientific, compact };
 
 pub const CompactStyle = enum { short, long };
 
-pub const CurrencyDisplay = enum { symbol, code, name, hidden };
+pub const CurrencyDisplay = enum { symbol, narrow_symbol, code, name, hidden };
 
 pub const SignMode = enum {
     auto,
@@ -55,9 +55,11 @@ pub const SignMode = enum {
     except_zero,
     accounting,
     accounting_always,
+    never,
+    negative,
 };
 
-pub const GroupingMode = enum { auto, off, min2, on_aligned, thousands };
+pub const GroupingMode = enum { auto, off, min2, on_aligned, thousands, locale };
 
 /// ICU number-skeleton rounding modes. `unnecessary` is rejected by the
 /// skeleton parser because formatting has no per-call error channel for it.
@@ -70,6 +72,9 @@ pub const RoundingMode = enum {
     ceiling,
     floor,
     unnecessary,
+    half_ceil,
+    half_floor,
+    half_trunc,
 };
 
 pub const UnitStyle = enum { long, short, narrow };
@@ -109,6 +114,12 @@ pub const Options = struct {
     /// Round to significant digits instead of fraction digits.
     min_significant_digits: u8 = 0,
     max_significant_digits: u8 = 0,
+    /// Base style when `style` is .compact or .scientific: selects the
+    /// currency/percent affixes wrapped around the compact/scientific body.
+    base_style: Style = .decimal,
+    /// Drop a zero fraction part when the rounded value is an integer
+    /// (Intl trailingZeroDisplay: "stripIfInteger").
+    strip_if_integer: bool = false,
     /// CLDR unit identifier for measure-unit skeletons.
     unit_id: ?[]const u8 = null,
     /// Long or short unit pattern (skeletons default to short).
@@ -689,6 +700,12 @@ pub const NumberField = enum {
     fraction,
     currency,
     percent,
+    nan,
+    infinity,
+    compact,
+    exponent_separator,
+    exponent_integer,
+    exponent_sign,
 };
 
 /// Byte range of one formatted number field.
@@ -718,8 +735,8 @@ pub fn formatAlloc(
 ) Error![]u8 {
     const scaled = value * @as(f64, @floatFromInt(options.scale));
     return switch (options.style) {
-        .scientific => formatScientificAlloc(allocator, scaled, locale_name, &options),
-        .compact => formatCompactAlloc(allocator, scaled, locale_name, &options),
+        .scientific => formatScientificAlloc(allocator, scaled, locale_name, &options, null),
+        .compact => formatCompactAlloc(allocator, scaled, locale_name, &options, null),
         .decimal, .percent, .currency => formatStandardAlloc(
             allocator,
             scaled,
@@ -773,11 +790,19 @@ pub fn formatFieldsAlloc(
             fields,
             null,
         ),
-        .scientific, .compact => formatAlloc(
+        .scientific => formatScientificAlloc(
             allocator,
-            value,
+            scaled,
             locale_name,
-            options,
+            &options,
+            fields,
+        ),
+        .compact => formatCompactAlloc(
+            allocator,
+            scaled,
+            locale_name,
+            &options,
+            fields,
         ),
     };
 }
@@ -841,6 +866,23 @@ fn pickSymbol(values: []const []const u8, fallback: []const u8) []const u8 {
     return fallback;
 }
 
+fn isNegativeForSign(value: f64, mode: SignMode) bool {
+    return switch (mode) {
+        .never => false,
+        .negative, .except_zero => value < 0,
+        else => std.math.signbit(value),
+    };
+}
+
+fn showPlusForSign(value: f64, negative: bool, mode: SignMode) bool {
+    if (negative) return false;
+    return switch (mode) {
+        .always, .accounting_always => true,
+        .except_zero => value != 0,
+        else => false,
+    };
+}
+
 fn formatStandardInto(
     allocator: std.mem.Allocator,
     value: f64,
@@ -858,16 +900,16 @@ fn formatStandardInto(
     if (options.style == .currency) {
         const code = options.currency orelse return error.MissingCurrency;
         if (options.currency_display == .name) {
-            const text = try formatCurrencyNameAlloc(
+            try formatCurrencyNameInto(
                 allocator,
                 value,
                 locale_name,
                 options,
                 locale,
                 code,
+                fields,
+                output,
             );
-            defer allocator.free(text);
-            try appendShort(allocator, output, text);
             return;
         }
         currency_display_text = currencyDisplayText(
@@ -909,7 +951,9 @@ fn formatStandardInto(
 
             false,
         );
+        const nan_start = output.items.len;
         try appendShort(allocator, output, locale.nan);
+        try recordField(allocator, fields, .nan, nan_start, output.items.len);
         try appendAffix(
             allocator,
             output,
@@ -927,7 +971,8 @@ fn formatStandardInto(
         return;
     }
     if (std.math.isInf(value)) {
-        const negative = value < 0;
+        const negative = isNegativeForSign(value, options.sign);
+        const show_plus = showPlusForSign(value, negative, options.sign);
         const use_negative_pattern = negative and pattern.has_negative;
         if (use_negative_pattern) {
             try appendAffix(
@@ -955,6 +1000,16 @@ fn formatStandardInto(
                     start,
                     output.items.len,
                 );
+            } else if (show_plus) {
+                const start = output.items.len;
+                try appendShort(allocator, output, locale.plus);
+                try recordField(
+                    allocator,
+                    fields,
+                    .sign,
+                    start,
+                    output.items.len,
+                );
             }
             try appendAffix(
                 allocator,
@@ -971,7 +1026,9 @@ fn formatStandardInto(
                 false,
             );
         }
+        const inf_start = output.items.len;
         try appendShort(allocator, output, locale.infinity);
+        try recordField(allocator, fields, .infinity, inf_start, output.items.len);
         try appendAffix(
             allocator,
             output,
@@ -1023,12 +1080,8 @@ fn formatStandardInto(
     if (max_fraction > 9) max_fraction = 9;
     if (min_fraction > max_fraction) min_fraction = max_fraction;
 
-    const negative = value < 0;
-    const show_plus = !negative and switch (options.sign) {
-        .always, .accounting_always => true,
-        .except_zero => value != 0,
-        else => false,
-    };
+    const negative = isNegativeForSign(value, options.sign);
+    const show_plus = showPlusForSign(value, negative, options.sign);
     const magnitude = @abs(value) *
         @as(f64, @floatFromInt(pattern.multiplier));
 
@@ -1092,6 +1145,13 @@ fn formatStandardInto(
         rounded_magnitude = significant.magnitude;
     }
 
+    if (options.strip_if_integer and options.max_significant_digits == 0 and
+        rounded_magnitude == @floor(rounded_magnitude))
+    {
+        min_fraction = 0;
+        max_fraction = 0;
+    }
+
     var number_buffer: [64]u8 = undefined;
     const formatted = formatFloat(
         &number_buffer,
@@ -1149,6 +1209,7 @@ fn formatStandardAlloc(
             options,
             locale,
             code,
+            fields,
         );
     }
     // Short results fit in a stack buffer, so the caller-owned slice costs
@@ -1336,17 +1397,14 @@ pub fn formatIntegerAlloc(
 
     var output = std.ArrayList(u8).empty;
     errdefer output.deinit(allocator);
+    const negative = isNegativeForSign(@floatFromInt(value), options.sign);
     try formatPartsInto(
         allocator,
         integer_digits,
         fraction_buffer[0..fraction_len],
         min_fraction,
-        value < 0,
-        value >= 0 and switch (options.sign) {
-            .always, .accounting_always => true,
-            .except_zero => value != 0,
-            else => false,
-        },
+        negative,
+        showPlusForSign(@floatFromInt(value), negative, options.sign),
         pattern,
         locale,
         currency_display_text,
@@ -1726,150 +1784,6 @@ fn parseIncrement(text: []const u8) ?Increment {
     return .{ .mantissa = mantissa, .magnitude = -fraction_digits };
 }
 
-fn formatScientificAlloc(
-    allocator: std.mem.Allocator,
-    value: f64,
-    locale_name: []const u8,
-    options: *const Options,
-) Error![]u8 {
-    // Scientific results are short; build them on the stack and allocate the
-    // returned slice exactly once.
-    var stack: [256]u8 = undefined;
-    var fixed = std.heap.FixedBufferAllocator.init(&stack);
-    var output = std.ArrayList(u8).empty;
-    output.ensureTotalCapacity(fixed.allocator(), 64) catch {};
-    formatScientificInto(
-        fixed.allocator(),
-        value,
-        locale_name,
-        options,
-        &output,
-    ) catch |err| switch (err) {
-        error.OutOfMemory => {
-            var owned = std.ArrayList(u8).empty;
-            errdefer owned.deinit(allocator);
-            try formatScientificInto(
-                allocator,
-                value,
-                locale_name,
-                options,
-                &owned,
-            );
-            return owned.toOwnedSlice(allocator);
-        },
-        else => return err,
-    };
-    return allocator.dupe(u8, output.items);
-}
-
-fn formatScientificInto(
-    allocator: std.mem.Allocator,
-    value: f64,
-    locale_name: []const u8,
-    options: *const Options,
-    output: *std.ArrayList(u8),
-) Error!void {
-    var locale_storage: data.Locale = undefined;
-    const locale = resolveLocale(locale_name, options, &locale_storage);
-    if (std.math.isNan(value)) {
-        try appendShort(allocator, output, locale.nan);
-        return;
-    }
-    if (std.math.isInf(value)) {
-        if (value < 0) try appendShort(allocator, output, locale.minus);
-        try appendShort(allocator, output, locale.infinity);
-        return;
-    }
-
-    var exponent: i32 = 0;
-    if (value != 0) {
-        exponent = floorLog10(@abs(value));
-        const scaled = @abs(value) / pow10Signed(exponent);
-        if (scaled >= 10.0) exponent += 1;
-        if (scaled < 1.0) exponent -= 1;
-    }
-    if (options.engineering and value != 0) {
-        exponent = @divFloor(exponent, 3) * 3;
-    }
-    const power = pow10Signed(exponent);
-    if (power == 0) {
-        const fallback = try decimalFallback(
-            allocator,
-            value,
-            locale_name,
-            options,
-        );
-        defer allocator.free(fallback);
-        try appendShort(allocator, output, fallback);
-        return;
-    }
-    var mantissa = if (value == 0) 0.0 else value / power;
-    const max_fraction = options.max_fraction_digits orelse 6;
-    if (roundMagnitude(
-        @abs(mantissa),
-        max_fraction,
-        options.rounding_mode,
-        mantissa < 0,
-    ) >= 10.0) {
-        exponent += 1;
-        mantissa /= 10.0;
-        if (options.engineering) {
-            const aligned = @divFloor(exponent, 3) * 3;
-            if (aligned != exponent) {
-                exponent = aligned;
-                mantissa = if (value == 0)
-                    0.0
-                else
-                    value / pow10Signed(exponent);
-            }
-        }
-    }
-
-    try formatStandardInto(
-        allocator,
-        mantissa,
-        locale,
-        locale_name,
-        &.{
-            .style = .decimal,
-            .min_fraction_digits = options.min_fraction_digits orelse 0,
-            .max_fraction_digits = max_fraction,
-            .use_grouping = false,
-            .rounding_mode = options.rounding_mode,
-        },
-        null,
-        null,
-        output,
-    );
-    try appendShort(allocator, output, locale.exponential);
-    if (exponent < 0) {
-        try appendShort(allocator, output, locale.minus);
-        exponent = -exponent;
-    } else if (options.exponent_sign) {
-        try appendShort(allocator, output, locale.plus);
-    }
-    var buffer: [12]u8 = undefined;
-    const digit_length = formatUnsigned(&buffer, @intCast(exponent));
-    const digits = buffer[0..digit_length];
-    var padding = if (digits.len < options.exponent_min_digits)
-        options.exponent_min_digits - @as(u8, @intCast(digits.len))
-    else
-        0;
-    if (hasAsciiDigits(locale)) {
-        while (padding > 0) : (padding -= 1) {
-            try output.append(allocator, '0');
-        }
-        try appendShort(allocator, output, digits);
-    } else {
-        while (padding > 0) : (padding -= 1) {
-            try appendCodepoint(allocator, output, locale.digits[0]);
-        }
-        for (digits) |digit| {
-            try appendCodepoint(allocator, output, locale.digits[digit - '0']);
-        }
-    }
-}
-
 const compact_magnitudes = [_]u64{
     1000,
     10000,
@@ -1989,11 +1903,801 @@ fn compactCategory(
     });
 }
 
+fn formatScientificAlloc(
+    allocator: std.mem.Allocator,
+    value: f64,
+    locale_name: []const u8,
+    options: *const Options,
+    fields: ?*std.ArrayList(NumberFieldPosition),
+) Error![]u8 {
+    // Scientific results are short; build them on the stack and allocate the
+    // returned slice exactly once.
+    var stack: [256]u8 = undefined;
+    var fixed = std.heap.FixedBufferAllocator.init(&stack);
+    var output = std.ArrayList(u8).empty;
+    output.ensureTotalCapacity(fixed.allocator(), 64) catch {};
+    formatScientificInto(
+        fixed.allocator(),
+        value,
+        locale_name,
+        options,
+        fields,
+        &output,
+    ) catch |err| switch (err) {
+        error.OutOfMemory => {
+            var owned = std.ArrayList(u8).empty;
+            errdefer owned.deinit(allocator);
+            try formatScientificInto(
+                allocator,
+                value,
+                locale_name,
+                options,
+                fields,
+                &owned,
+            );
+            return owned.toOwnedSlice(allocator);
+        },
+        else => return err,
+    };
+    return allocator.dupe(u8, output.items);
+}
+
+fn formatScientificBodyInto(
+    allocator: std.mem.Allocator,
+    value: f64,
+    locale_name: []const u8,
+    locale: *const data.Locale,
+    options: *const Options,
+    fields: ?*std.ArrayList(NumberFieldPosition),
+    output: *std.ArrayList(u8),
+) Error!void {
+    const magnitude = @abs(value);
+    var exponent: i32 = 0;
+    if (magnitude != 0) {
+        exponent = floorLog10(magnitude);
+        const scaled = magnitude / pow10Signed(exponent);
+        if (scaled >= 10.0) exponent += 1;
+        if (scaled < 1.0) exponent -= 1;
+    }
+    if (options.engineering and magnitude != 0) {
+        exponent = @divFloor(exponent, 3) * 3;
+    }
+    const power = pow10Signed(exponent);
+    if (power == 0) return error.InvalidPattern;
+    var mantissa = if (magnitude == 0) 0.0 else magnitude / power;
+    const max_fraction = options.max_fraction_digits orelse 6;
+    if (roundMagnitude(
+        mantissa,
+        max_fraction,
+        options.rounding_mode,
+        false,
+    ) >= 10.0) {
+        exponent += 1;
+        mantissa /= 10.0;
+        if (options.engineering) {
+            const aligned = @divFloor(exponent, 3) * 3;
+            if (aligned != exponent) {
+                exponent = aligned;
+                mantissa = if (magnitude == 0)
+                    0.0
+                else
+                    magnitude / pow10Signed(exponent);
+            }
+        }
+    }
+
+    var mantissa_fields: std.ArrayList(NumberFieldPosition) = .empty;
+    defer mantissa_fields.deinit(allocator);
+    try formatStandardInto(
+        allocator,
+        mantissa,
+        locale,
+        locale_name,
+        &.{
+            .style = .decimal,
+            .min_fraction_digits = options.min_fraction_digits orelse 0,
+            .max_fraction_digits = max_fraction,
+            .use_grouping = false,
+            .rounding_mode = options.rounding_mode,
+            .min_significant_digits = options.min_significant_digits,
+            .max_significant_digits = options.max_significant_digits,
+            .sign = .auto,
+        },
+        if (fields != null) &mantissa_fields else null,
+        null,
+        output,
+    );
+    if (fields) |list| try list.appendSlice(allocator, mantissa_fields.items);
+
+    const sep_start = output.items.len;
+    try appendShort(allocator, output, locale.exponential);
+    try recordField(
+        allocator,
+        fields,
+        .exponent_separator,
+        sep_start,
+        output.items.len,
+    );
+    if (exponent < 0) {
+        const sign_start = output.items.len;
+        try appendShort(allocator, output, locale.minus);
+        try recordField(
+            allocator,
+            fields,
+            .exponent_sign,
+            sign_start,
+            output.items.len,
+        );
+        exponent = -exponent;
+    } else if (options.exponent_sign) {
+        const sign_start = output.items.len;
+        try appendShort(allocator, output, locale.plus);
+        try recordField(
+            allocator,
+            fields,
+            .exponent_sign,
+            sign_start,
+            output.items.len,
+        );
+    }
+    const digits_start = output.items.len;
+    var buffer: [12]u8 = undefined;
+    const digit_length = formatUnsigned(&buffer, @intCast(exponent));
+    const digits = buffer[0..digit_length];
+    var padding = if (digits.len < options.exponent_min_digits)
+        options.exponent_min_digits - @as(u8, @intCast(digits.len))
+    else
+        0;
+    if (hasAsciiDigits(locale)) {
+        while (padding > 0) : (padding -= 1) {
+            try output.append(allocator, '0');
+        }
+        try appendShort(allocator, output, digits);
+    } else {
+        while (padding > 0) : (padding -= 1) {
+            try appendCodepoint(allocator, output, locale.digits[0]);
+        }
+        for (digits) |digit| {
+            try appendCodepoint(allocator, output, locale.digits[digit - '0']);
+        }
+    }
+    try recordField(
+        allocator,
+        fields,
+        .exponent_integer,
+        digits_start,
+        output.items.len,
+    );
+}
+
+fn formatScientificInto(
+    allocator: std.mem.Allocator,
+    value: f64,
+    locale_name: []const u8,
+    options: *const Options,
+    fields: ?*std.ArrayList(NumberFieldPosition),
+    output: *std.ArrayList(u8),
+) Error!void {
+    if (fields) |list| list.clearRetainingCapacity();
+    var locale_storage: data.Locale = undefined;
+    const locale = resolveLocale(locale_name, options, &locale_storage);
+
+    var base_style: Style = if (options.style == .scientific)
+        options.base_style
+    else
+        options.style;
+    if (options.currency != null and options.style == .scientific) {
+        base_style = .currency;
+    }
+    if (base_style == .currency and options.currency_display == .name) {
+        const code = options.currency orelse return error.MissingCurrency;
+        var body: std.ArrayList(u8) = .empty;
+        defer body.deinit(allocator);
+        var body_fields: std.ArrayList(NumberFieldPosition) = .empty;
+        defer body_fields.deinit(allocator);
+        var body_options = options.*;
+        body_options.style = .decimal;
+        body_options.base_style = .decimal;
+        body_options.currency = null;
+        body_options.sign = .auto;
+        try formatScientificInto(
+            allocator,
+            value,
+            locale_name,
+            &body_options,
+            if (fields != null) &body_fields else null,
+            &body,
+        );
+        const fraction_digits = options.max_fraction_digits orelse 3;
+        const min_fraction = options.min_fraction_digits orelse 0;
+        const category = compactCategory(
+            locale_name,
+            @abs(value),
+            fraction_digits,
+            min_fraction,
+            0,
+            options.rounding_mode,
+        );
+        try appendNamedCurrencyBody(
+            allocator,
+            body.items,
+            body_fields.items,
+            locale,
+            options,
+            code,
+            category,
+            value,
+            fields,
+            output,
+        );
+        return;
+    }
+
+    var display_text: []const u8 = "";
+    var pattern: ?Pattern = null;
+    var percent_symbol: []const u8 = "";
+    var scaled_value = value;
+    if (base_style == .currency) {
+        const code = options.currency orelse return error.MissingCurrency;
+        display_text = currencyDisplayText(
+            locale,
+            code,
+            options.currency_display,
+        );
+        const pattern_text = currencyPatternText(locale, options, display_text);
+        pattern = parsePatternCached(pattern_text) orelse
+            return error.InvalidPattern;
+    } else if (base_style == .percent) {
+        percent_symbol = if (options.permille) "\u{2030}" else locale.percent;
+        pattern = parsePatternCached(locale.percent_pattern) orelse
+            return error.InvalidPattern;
+        if (options.percent_scale) {
+            scaled_value *= @floatFromInt(pattern.?.multiplier);
+        }
+    }
+
+    const negative = isNegativeForSign(value, options.sign);
+    const show_plus = showPlusForSign(value, negative, options.sign);
+
+    if (std.math.isNan(value) or std.math.isInf(value)) {
+        const is_nan = std.math.isNan(value);
+        const neg_inf = !is_nan and negative;
+        var use_negative_pattern = false;
+        if (pattern) |pat| {
+            use_negative_pattern = neg_inf and pat.has_negative;
+            if (use_negative_pattern) {
+                try appendAffix(
+                    allocator,
+                    output,
+                    pat.negative_prefix,
+                    locale,
+                    display_text,
+                    percent_symbol,
+                    fields,
+                    true,
+                    pat.auto_currency_spacing,
+                    false,
+                );
+            } else {
+                if (neg_inf) {
+                    const sign_start = output.items.len;
+                    try appendShort(allocator, output, locale.minus);
+                    try recordField(
+                        allocator,
+                        fields,
+                        .sign,
+                        sign_start,
+                        output.items.len,
+                    );
+                } else if (!is_nan and show_plus) {
+                    const sign_start = output.items.len;
+                    try appendShort(allocator, output, locale.plus);
+                    try recordField(
+                        allocator,
+                        fields,
+                        .sign,
+                        sign_start,
+                        output.items.len,
+                    );
+                }
+                try appendAffix(
+                    allocator,
+                    output,
+                    pat.positive_prefix,
+                    locale,
+                    display_text,
+                    percent_symbol,
+                    fields,
+                    true,
+                    pat.auto_currency_spacing,
+                    false,
+                );
+            }
+        } else {
+            if (neg_inf) {
+                const sign_start = output.items.len;
+                try appendShort(allocator, output, locale.minus);
+                try recordField(
+                    allocator,
+                    fields,
+                    .sign,
+                    sign_start,
+                    output.items.len,
+                );
+            } else if (!is_nan and show_plus) {
+                const sign_start = output.items.len;
+                try appendShort(allocator, output, locale.plus);
+                try recordField(
+                    allocator,
+                    fields,
+                    .sign,
+                    sign_start,
+                    output.items.len,
+                );
+            }
+        }
+        const value_start = output.items.len;
+        try appendShort(
+            allocator,
+            output,
+            if (is_nan) locale.nan else locale.infinity,
+        );
+        try recordField(
+            allocator,
+            fields,
+            if (is_nan) .nan else .infinity,
+            value_start,
+            output.items.len,
+        );
+        if (pattern) |pat| {
+            try appendAffix(
+                allocator,
+                output,
+                if (use_negative_pattern)
+                    pat.negative_suffix
+                else
+                    pat.positive_suffix,
+                locale,
+                display_text,
+                percent_symbol,
+                fields,
+                false,
+                pat.auto_currency_spacing,
+                true,
+            );
+        }
+        return;
+    }
+
+    var negative_pattern = false;
+    if (pattern) |pat| {
+        negative_pattern = negative and pat.has_negative;
+        if (negative_pattern) {
+            try appendAffix(
+                allocator,
+                output,
+                pat.negative_prefix,
+                locale,
+                display_text,
+                percent_symbol,
+                fields,
+                true,
+                pat.auto_currency_spacing,
+                true,
+            );
+        } else {
+            if (negative) {
+                const sign_start = output.items.len;
+                try appendShort(allocator, output, locale.minus);
+                try recordField(
+                    allocator,
+                    fields,
+                    .sign,
+                    sign_start,
+                    output.items.len,
+                );
+            } else if (show_plus) {
+                const sign_start = output.items.len;
+                try appendShort(allocator, output, locale.plus);
+                try recordField(
+                    allocator,
+                    fields,
+                    .sign,
+                    sign_start,
+                    output.items.len,
+                );
+            }
+            try appendAffix(
+                allocator,
+                output,
+                pat.positive_prefix,
+                locale,
+                display_text,
+                percent_symbol,
+                fields,
+                true,
+                pat.auto_currency_spacing,
+                true,
+            );
+        }
+    } else if (negative) {
+        const sign_start = output.items.len;
+        try appendShort(allocator, output, locale.minus);
+        try recordField(allocator, fields, .sign, sign_start, output.items.len);
+    } else if (show_plus) {
+        const sign_start = output.items.len;
+        try appendShort(allocator, output, locale.plus);
+        try recordField(allocator, fields, .sign, sign_start, output.items.len);
+    }
+
+    try formatScientificBodyInto(
+        allocator,
+        scaled_value,
+        locale_name,
+        locale,
+        options,
+        fields,
+        output,
+    );
+    if (pattern) |pat| {
+        try appendAffix(
+            allocator,
+            output,
+            if (negative_pattern)
+                pat.negative_suffix
+            else
+                pat.positive_suffix,
+            locale,
+            display_text,
+            percent_symbol,
+            fields,
+            false,
+            pat.auto_currency_spacing,
+            true,
+        );
+    }
+}
+
+fn compactAffixRange(text: []const u8) struct { start: usize, end: usize } {
+    var start: usize = 0;
+    while (start < text.len) {
+        if (text[start] == ' ' or text[start] == '\t') {
+            start += 1;
+            continue;
+        }
+        if (start + 1 < text.len and text[start] == 0xc2 and
+            text[start + 1] == 0xa0)
+        {
+            start += 2;
+            continue;
+        }
+        if (start + 2 < text.len and text[start] == 0xe2 and
+            text[start + 1] == 0x80 and
+            (text[start + 2] == 0xaf or text[start + 2] == 0x89))
+        {
+            start += 3;
+            continue;
+        }
+        break;
+    }
+    var end = text.len;
+    while (end > start) {
+        if (text[end - 1] == ' ' or text[end - 1] == '\t') {
+            end -= 1;
+            continue;
+        }
+        if (end >= start + 2 and text[end - 2] == 0xc2 and
+            text[end - 1] == 0xa0)
+        {
+            end -= 2;
+            continue;
+        }
+        if (end >= start + 3 and text[end - 3] == 0xe2 and
+            text[end - 2] == 0x80 and
+            (text[end - 1] == 0xaf or text[end - 1] == 0x89))
+        {
+            end -= 3;
+            continue;
+        }
+        break;
+    }
+    return .{ .start = start, .end = end };
+}
+
+fn appendCompactAffix(
+    allocator: std.mem.Allocator,
+    output: *std.ArrayList(u8),
+    text: []const u8,
+    fields: ?*std.ArrayList(NumberFieldPosition),
+) Error!void {
+    if (text.len == 0) return;
+    const range = compactAffixRange(text);
+    if (range.start > 0) {
+        try appendShort(allocator, output, text[0..range.start]);
+    }
+    if (range.end > range.start) {
+        const start = output.items.len;
+        try appendShort(allocator, output, text[range.start..range.end]);
+        try recordField(allocator, fields, .compact, start, output.items.len);
+    }
+    if (range.end < text.len) {
+        try appendShort(allocator, output, text[range.end..]);
+    }
+}
+
+fn appendNamedCurrencyBody(
+    allocator: std.mem.Allocator,
+    body: []const u8,
+    body_fields: []const NumberFieldPosition,
+    locale: *const data.Locale,
+    options: *const Options,
+    code: []const u8,
+    category: plural.Category,
+    value: f64,
+    fields: ?*std.ArrayList(NumberFieldPosition),
+    output: *std.ArrayList(u8),
+) Error!void {
+    const negative = isNegativeForSign(value, options.sign);
+    const show_plus = showPlusForSign(value, negative, options.sign);
+    if (negative) {
+        const start = output.items.len;
+        try appendShort(allocator, output, locale.minus);
+        try recordField(allocator, fields, .sign, start, output.items.len);
+    } else if (show_plus) {
+        const start = output.items.len;
+        try appendShort(allocator, output, locale.plus);
+        try recordField(allocator, fields, .sign, start, output.items.len);
+    }
+    var name: []const u8 = code;
+    if (currencyEntry(locale, code)) |entry| {
+        name = entry.names[@intFromEnum(category)];
+        if (name.len == 0) {
+            name = entry.names[@intFromEnum(plural.Category.other)];
+        }
+        if (name.len == 0) name = code;
+    }
+    var unit_pattern = locale.currency_unit_patterns[@intFromEnum(category)];
+    if (unit_pattern.len == 0) {
+        unit_pattern = locale.currency_unit_patterns[
+            @intFromEnum(plural.Category.other)
+        ];
+    }
+    if (unit_pattern.len == 0) unit_pattern = "{0} {1}";
+    var index: usize = 0;
+    while (index < unit_pattern.len) {
+        if (unit_pattern[index] == '{' and index + 2 < unit_pattern.len and
+            unit_pattern[index + 2] == '}')
+        {
+            switch (unit_pattern[index + 1]) {
+                '0' => {
+                    const body_start = output.items.len;
+                    try appendShort(allocator, output, body);
+                    if (fields) |list| {
+                        for (body_fields) |position| {
+                            try list.append(allocator, .{
+                                .field = position.field,
+                                .start = position.start + body_start,
+                                .end = position.end + body_start,
+                            });
+                        }
+                    }
+                    index += 3;
+                    continue;
+                },
+                '1' => {
+                    const name_start = output.items.len;
+                    try appendShort(allocator, output, name);
+                    try recordField(
+                        allocator,
+                        fields,
+                        .currency,
+                        name_start,
+                        output.items.len,
+                    );
+                    index += 3;
+                    continue;
+                },
+                else => {},
+            }
+        }
+        try output.append(allocator, unit_pattern[index]);
+        index += 1;
+    }
+}
+
+fn appendAffixedBody(
+    allocator: std.mem.Allocator,
+    body: []const u8,
+    body_fields: []const NumberFieldPosition,
+    locale: *const data.Locale,
+    options: *const Options,
+    value: f64,
+    fields: ?*std.ArrayList(NumberFieldPosition),
+    output: *std.ArrayList(u8),
+) Error!void {
+    const base_style: Style = switch (options.style) {
+        .compact, .scientific => options.base_style,
+        else => options.style,
+    };
+    const is_currency = base_style == .currency or options.currency != null;
+    const is_percent = base_style == .percent or options.style == .percent;
+    if (!is_currency and !is_percent) {
+        const body_start = output.items.len;
+        try appendShort(allocator, output, body);
+        if (fields) |list| {
+            for (body_fields) |position| {
+                try list.append(allocator, .{
+                    .field = position.field,
+                    .start = position.start + body_start,
+                    .end = position.end + body_start,
+                });
+            }
+        }
+        return;
+    }
+    var display_text: []const u8 = "";
+    var pattern_text: []const u8 = "";
+    if (is_currency) {
+        const code = options.currency orelse return error.MissingCurrency;
+        display_text = currencyDisplayText(
+            locale,
+            code,
+            options.currency_display,
+        );
+        pattern_text = currencyPatternText(locale, options, display_text);
+    } else {
+        pattern_text = locale.percent_pattern;
+    }
+    const pattern = parsePatternCached(pattern_text) orelse
+        return error.InvalidPattern;
+    const percent_symbol = if (options.permille)
+        "\u{2030}"
+    else
+        locale.percent;
+    const negative = isNegativeForSign(value, options.sign);
+    const show_plus = showPlusForSign(value, negative, options.sign);
+    // Compact currency keeps the sign outside the affixes when a compact
+    // pattern actually compacted the magnitude; below 1000 ICU falls back to
+    // the locale's negative currency subpattern.
+    const compact_outside_sign = options.style == .compact and
+        @abs(value) >= 1000;
+    const negative_pattern = negative and pattern.has_negative and
+        !compact_outside_sign;
+    if (negative_pattern) {
+        try appendAffix(
+            allocator,
+            output,
+            pattern.negative_prefix,
+            locale,
+            display_text,
+            percent_symbol,
+            fields,
+            true,
+            pattern.auto_currency_spacing,
+            true,
+        );
+    } else {
+        if (negative) {
+            const sign_start = output.items.len;
+            try appendShort(allocator, output, locale.minus);
+            try recordField(
+                allocator,
+                fields,
+                .sign,
+                sign_start,
+                output.items.len,
+            );
+        } else if (show_plus) {
+            const sign_start = output.items.len;
+            try appendShort(allocator, output, locale.plus);
+            try recordField(
+                allocator,
+                fields,
+                .sign,
+                sign_start,
+                output.items.len,
+            );
+        }
+        try appendAffix(
+            allocator,
+            output,
+            pattern.positive_prefix,
+            locale,
+            display_text,
+            percent_symbol,
+            fields,
+            true,
+            pattern.auto_currency_spacing,
+            true,
+        );
+    }
+    const body_start = output.items.len;
+    try appendShort(allocator, output, body);
+    if (fields) |list| {
+        for (body_fields) |position| {
+            try list.append(allocator, .{
+                .field = position.field,
+                .start = position.start + body_start,
+                .end = position.end + body_start,
+            });
+        }
+    }
+    if (negative_pattern) {
+        try appendAffix(
+            allocator,
+            output,
+            pattern.negative_suffix,
+            locale,
+            display_text,
+            percent_symbol,
+            fields,
+            false,
+            pattern.auto_currency_spacing,
+            true,
+        );
+    } else {
+        try appendAffix(
+            allocator,
+            output,
+            pattern.positive_suffix,
+            locale,
+            display_text,
+            percent_symbol,
+            fields,
+            false,
+            pattern.auto_currency_spacing,
+            true,
+        );
+    }
+}
+
+fn formatCompactFallbackInto(
+    allocator: std.mem.Allocator,
+    value: f64,
+    locale_name: []const u8,
+    options: *const Options,
+    fields: ?*std.ArrayList(NumberFieldPosition),
+    output: *std.ArrayList(u8),
+) Error!void {
+    var fallback_options = options.*;
+    fallback_options.style = .decimal;
+    fallback_options.base_style = .decimal;
+    if (options.grouping == .auto) {
+        fallback_options.grouping = .min2;
+    }
+    if (options.skeleton and options.min_fraction_digits == null and
+        options.max_fraction_digits == null)
+    {
+        fallback_options.min_fraction_digits = 0;
+        fallback_options.max_fraction_digits = compactSkeletonDigits(value);
+    } else {
+        // Compact notation defaults to integer formatting when no compact
+        // pattern applies (for example de 1500 -> "1500").
+        if (options.min_fraction_digits == null) {
+            fallback_options.min_fraction_digits = 0;
+        }
+        if (options.max_fraction_digits == null) {
+            fallback_options.max_fraction_digits = 0;
+        }
+    }
+    try formatStandardInto(
+        allocator,
+        value,
+        null,
+        locale_name,
+        &fallback_options,
+        fields,
+        null,
+        output,
+    );
+}
+
 fn formatCompactAlloc(
     allocator: std.mem.Allocator,
     value: f64,
     locale_name: []const u8,
     options: *const Options,
+    fields: ?*std.ArrayList(NumberFieldPosition),
 ) Error![]u8 {
     // Compact results are short; build them on the stack and allocate the
     // returned slice exactly once.
@@ -2006,12 +2710,20 @@ fn formatCompactAlloc(
         value,
         locale_name,
         options,
+        fields,
         &output,
     ) catch |err| switch (err) {
         error.OutOfMemory => {
             var owned = std.ArrayList(u8).empty;
             errdefer owned.deinit(allocator);
-            try formatCompactInto(allocator, value, locale_name, options, &owned);
+            try formatCompactInto(
+                allocator,
+                value,
+                locale_name,
+                options,
+                fields,
+                &owned,
+            );
             return owned.toOwnedSlice(allocator);
         },
         else => return err,
@@ -2024,47 +2736,106 @@ fn formatCompactInto(
     value: f64,
     locale_name: []const u8,
     options: *const Options,
+    fields: ?*std.ArrayList(NumberFieldPosition),
     output: *std.ArrayList(u8),
 ) Error!void {
-    if (options.currency != null) {
-        // Compact notation formats the magnitude, then the currency affixes
-        // wrap the whole compact string ("$1.2K", "1,2 k $US").
+    if (fields) |list| list.clearRetainingCapacity();
+    const base_style: Style = if (options.style == .compact)
+        options.base_style
+    else
+        options.style;
+    if (options.currency != null or base_style == .currency) {
+        const code = options.currency orelse return error.MissingCurrency;
+        var body: std.ArrayList(u8) = .empty;
+        defer body.deinit(allocator);
+        var body_fields: std.ArrayList(NumberFieldPosition) = .empty;
+        defer body_fields.deinit(allocator);
         var inner_options = options.*;
         inner_options.currency = null;
+        inner_options.base_style = .decimal;
+        inner_options.percent_scale = false;
         inner_options.sign = .auto;
-        // CLDR defines compact currency patterns only for the short style.
         inner_options.compact_style = .short;
-        const body = try formatCompactAlloc(
+        try formatCompactInto(
             allocator,
             @abs(value),
             locale_name,
             &inner_options,
+            if (fields != null) &body_fields else null,
+            &body,
         );
-        defer allocator.free(body);
         var locale_storage: data.Locale = undefined;
         const locale = resolveLocale(locale_name, options, &locale_storage);
-        const wrapped = try wrapCurrencyAlloc(
+        if (options.currency_display == .name) {
+            const category = misc.pluralCategory(locale_name, @abs(value));
+            try appendNamedCurrencyBody(
+                allocator,
+                body.items,
+                body_fields.items,
+                locale,
+                options,
+                code,
+                category,
+                value,
+                fields,
+                output,
+            );
+            return;
+        }
+        try appendAffixedBody(
             allocator,
-            body,
+            body.items,
+            body_fields.items,
             locale,
             options,
-            value < 0,
-            @abs(value),
+            value,
+            fields,
+            output,
         );
-        defer allocator.free(wrapped);
-        try appendShort(allocator, output, wrapped);
+        return;
+    }
+    if (base_style == .percent) {
+        const scaled = if (options.percent_scale) value * 100.0 else value;
+        var body: std.ArrayList(u8) = .empty;
+        defer body.deinit(allocator);
+        var body_fields: std.ArrayList(NumberFieldPosition) = .empty;
+        defer body_fields.deinit(allocator);
+        var inner_options = options.*;
+        inner_options.base_style = .decimal;
+        inner_options.percent_scale = false;
+        inner_options.sign = .auto;
+        try formatCompactInto(
+            allocator,
+            @abs(scaled),
+            locale_name,
+            &inner_options,
+            if (fields != null) &body_fields else null,
+            &body,
+        );
+        var locale_storage: data.Locale = undefined;
+        const locale = resolveLocale(locale_name, options, &locale_storage);
+        try appendAffixedBody(
+            allocator,
+            body.items,
+            body_fields.items,
+            locale,
+            options,
+            value,
+            fields,
+            output,
+        );
         return;
     }
     const magnitude = @abs(value);
     if (!std.math.isFinite(value) or magnitude < 1000) {
-        const fallback = try compactFallback(
+        try formatCompactFallbackInto(
             allocator,
             value,
             locale_name,
             options,
+            fields,
+            output,
         );
-        defer allocator.free(fallback);
-        try appendShort(allocator, output, fallback);
         return;
     }
     var locale_storage: data.Locale = undefined;
@@ -2082,14 +2853,14 @@ fn formatCompactInto(
         if (compactUsable(table[index])) chosen = index;
     }
     const chosen_index = chosen orelse {
-        const fallback = try compactFallback(
+        try formatCompactFallbackInto(
             allocator,
             value,
             locale_name,
             options,
+            fields,
+            output,
         );
-        defer allocator.free(fallback);
-        try appendShort(allocator, output, fallback);
         return;
     };
     const entry = table[chosen_index];
@@ -2110,14 +2881,14 @@ fn formatCompactInto(
             try appendShort(allocator, output, entry.exact_one);
             return;
         }
-        const fallback = try compactFallback(
+        try formatCompactFallbackInto(
             allocator,
             value,
             locale_name,
             options,
+            fields,
+            output,
         );
-        defer allocator.free(fallback);
-        try appendShort(allocator, output, fallback);
         return;
     };
 
@@ -2131,10 +2902,12 @@ fn formatCompactInto(
     }
 
     var fraction_digits = format_info.fraction_digits;
+    var min_fraction_digits = format_info.fraction_digits;
     if (options.skeleton and options.min_fraction_digits == null and
         options.max_fraction_digits == null)
     {
         fraction_digits = compactSkeletonDigits(scaled);
+        min_fraction_digits = 0;
     } else if (!options.skeleton and
         options.min_fraction_digits == null and
         options.max_fraction_digits == null)
@@ -2143,6 +2916,16 @@ fn formatCompactInto(
         // of the scaled mantissa: 1200 -> 1.2K, 12345 -> 12K, 123456 -> 123K.
         const int_digits: u8 = @intCast(format_info.int_digits);
         fraction_digits = if (int_digits < 2) 2 - int_digits else 0;
+    } else {
+        if (options.max_fraction_digits) |maximum| {
+            fraction_digits = maximum;
+        }
+        if (options.min_fraction_digits) |minimum| {
+            min_fraction_digits = minimum;
+        }
+    }
+    if (min_fraction_digits > fraction_digits) {
+        fraction_digits = min_fraction_digits;
     }
     const category = compactCategory(
         locale_name,
@@ -2159,50 +2942,66 @@ fn formatCompactInto(
             try appendShort(allocator, output, pattern);
             return;
         }
-        const fallback = try compactFallback(
+        try formatCompactFallbackInto(
             allocator,
             value,
             locale_name,
             options,
+            fields,
+            output,
         );
-        defer allocator.free(fallback);
-        try appendShort(allocator, output, fallback);
         return;
     };
     if (info.end == pattern.len) {
         // The locale writes this magnitude in full.
-        const fallback = try compactFallback(
+        try formatCompactFallbackInto(
             allocator,
             value,
             locale_name,
             options,
+            fields,
+            output,
         );
-        defer allocator.free(fallback);
-        try appendShort(allocator, output, fallback);
         return;
     }
 
-    try appendShort(allocator, output, pattern[0..info.start]);
+    const negative = isNegativeForSign(value, options.sign);
+    const show_plus = showPlusForSign(value, negative, options.sign);
+    if (negative) {
+        const sign_start = output.items.len;
+        try appendShort(allocator, output, locale.minus);
+        try recordField(allocator, fields, .sign, sign_start, output.items.len);
+    } else if (show_plus) {
+        const sign_start = output.items.len;
+        try appendShort(allocator, output, locale.plus);
+        try recordField(allocator, fields, .sign, sign_start, output.items.len);
+    }
+    try appendCompactAffix(allocator, output, pattern[0..info.start], fields);
+    var number_fields: std.ArrayList(NumberFieldPosition) = .empty;
+    defer number_fields.deinit(allocator);
     try formatStandardInto(
         allocator,
-        scaled,
+        @abs(scaled),
         locale,
         locale_name,
         &.{
             .style = .decimal,
-            .min_fraction_digits = if (options.skeleton) 0 else info.fraction_digits,
+            .min_fraction_digits = min_fraction_digits,
             .max_fraction_digits = fraction_digits,
+            .min_significant_digits = options.min_significant_digits,
+            .max_significant_digits = options.max_significant_digits,
             .use_grouping = false,
+            .rounding_mode = options.rounding_mode,
+            .sign = .auto,
         },
-        null,
+        if (fields != null) &number_fields else null,
         null,
         output,
     );
-    try appendShort(allocator, output, pattern[info.end..]);
+    if (fields) |list| try list.appendSlice(allocator, number_fields.items);
+    try appendCompactAffix(allocator, output, pattern[info.end..], fields);
 }
 
-/// ICU compact skeletons keep at most two significant digits of the
-/// scaled mantissa: one fraction digit below 10, none at 10 and above.
 const SignificantDigits = struct {
     magnitude: f64,
     min_fraction: u8,
@@ -2447,6 +3246,15 @@ fn currencyDisplayText(
 ) []const u8 {
     if (display == .code) return code;
     if (display == .hidden) return "";
+    if (display == .narrow_symbol) {
+        if (currencies.findNarrowSymbol(locale.id, code)) |symbol| {
+            if (symbol.len != 0) return symbol;
+            return code;
+        }
+        if (currencies.hasLocale(locale.id)) return code;
+        const fallback = currencySymbol(code);
+        return if (fallback.len != 0) fallback else code;
+    }
     if (currencies.findSymbol(locale.id, code)) |symbol| {
         if (symbol.len != 0) return symbol;
         // The locale resolves the currency but defines no standard symbol,
@@ -2518,6 +3326,7 @@ fn formatCurrencyNameAlloc(
     options: *const Options,
     locale: *const data.Locale,
     code: []const u8,
+    fields: ?*std.ArrayList(NumberFieldPosition),
 ) Error![]u8 {
     // The unit pattern, number, and name fit a stack buffer for ordinary
     // values, so the caller-owned slice costs one exact allocation.
@@ -2532,6 +3341,7 @@ fn formatCurrencyNameAlloc(
         options,
         locale,
         code,
+        fields,
         &output,
     ) catch |err| switch (err) {
         error.OutOfMemory => {
@@ -2544,6 +3354,7 @@ fn formatCurrencyNameAlloc(
                 options,
                 locale,
                 code,
+                fields,
                 &owned,
             );
             return owned.toOwnedSlice(allocator);
@@ -2560,21 +3371,29 @@ fn formatCurrencyNameInto(
     options: *const Options,
     locale: *const data.Locale,
     code: []const u8,
+    fields: ?*std.ArrayList(NumberFieldPosition),
     output: *std.ArrayList(u8),
 ) Error!void {
+    if (fields) |list| list.clearRetainingCapacity();
     const fraction_digits = options.max_fraction_digits orelse
         currencyDigits(code);
     const min_fraction = options.min_fraction_digits orelse fraction_digits;
     const magnitude = @abs(value);
+    const negative = isNegativeForSign(value, options.sign);
+    const show_plus = showPlusForSign(value, negative, options.sign);
 
-    const category = compactCategory(
-        locale_name,
-        magnitude,
-        fraction_digits,
-        min_fraction,
-        0,
-        options.rounding_mode,
-    );
+    const finite = std.math.isFinite(value);
+    const category: plural.Category = if (!finite)
+        .other
+    else
+        compactCategory(
+            locale_name,
+            magnitude,
+            fraction_digits,
+            min_fraction,
+            0,
+            options.rounding_mode,
+        );
     var name: []const u8 = code;
     if (currencyEntry(locale, code)) |entry| {
         name = entry.names[@intFromEnum(category)];
@@ -2592,12 +3411,14 @@ fn formatCurrencyNameInto(
 
     // The number is formatted directly at its placeholder, so the unit
     // pattern, the number, and the currency name share one output.
-    if (value < 0) {
-        if (options.accounting) {
-            try output.append(allocator, '(');
-        } else {
-            try appendShort(allocator, output, locale.minus);
-        }
+    if (negative) {
+        const sign_start = output.items.len;
+        try appendShort(allocator, output, locale.minus);
+        try recordField(allocator, fields, .sign, sign_start, output.items.len);
+    } else if (show_plus) {
+        const sign_start = output.items.len;
+        try appendShort(allocator, output, locale.plus);
+        try recordField(allocator, fields, .sign, sign_start, output.items.len);
     }
     var index: usize = 0;
     while (index < unit_pattern.len) {
@@ -2606,26 +3427,52 @@ fn formatCurrencyNameInto(
         {
             switch (unit_pattern[index + 1]) {
                 '0' => {
-                    try formatStandardInto(
-                        allocator,
-                        magnitude,
-                        locale,
-                        locale_name,
-                        &.{
-                            .style = .decimal,
-                            .min_fraction_digits = min_fraction,
-                            .max_fraction_digits = fraction_digits,
-                            .use_grouping = options.use_grouping,
-                        },
-                        null,
-                        null,
-                        output,
-                    );
+                    if (std.math.isNan(value)) {
+                        const start = output.items.len;
+                        try appendShort(allocator, output, locale.nan);
+                        try recordField(allocator, fields, .nan, start, output.items.len);
+                    } else if (std.math.isInf(value)) {
+                        const start = output.items.len;
+                        try appendShort(allocator, output, locale.infinity);
+                        try recordField(allocator, fields, .infinity, start, output.items.len);
+                    } else {
+                        var inner_fields: std.ArrayList(NumberFieldPosition) = .empty;
+                        defer inner_fields.deinit(allocator);
+                        try formatStandardInto(
+                            allocator,
+                            magnitude,
+                            locale,
+                            locale_name,
+                            &.{
+                                .style = .decimal,
+                                .min_fraction_digits = min_fraction,
+                                .max_fraction_digits = fraction_digits,
+                                .use_grouping = options.use_grouping,
+                                .grouping = options.grouping,
+                                .rounding_mode = options.rounding_mode,
+                                .integer_min_digits = options.integer_min_digits,
+                                .integer_max_digits = options.integer_max_digits,
+                                .min_significant_digits = options.min_significant_digits,
+                                .max_significant_digits = options.max_significant_digits,
+                                .rounding_increment_mantissa = options.rounding_increment_mantissa,
+                                .rounding_increment_magnitude = options.rounding_increment_magnitude,
+                                .sign = .auto,
+                            },
+                            if (fields != null) &inner_fields else null,
+                            null,
+                            output,
+                        );
+                        if (fields) |list| {
+                            try list.appendSlice(allocator, inner_fields.items);
+                        }
+                    }
                     index += 3;
                     continue;
                 },
                 '1' => {
+                    const name_start = output.items.len;
                     try appendShort(allocator, output, name);
+                    try recordField(allocator, fields, .currency, name_start, output.items.len);
                     index += 3;
                     continue;
                 },
@@ -2634,9 +3481,6 @@ fn formatCurrencyNameInto(
         }
         try output.append(allocator, unit_pattern[index]);
         index += 1;
-    }
-    if (value < 0 and options.accounting) {
-        try output.append(allocator, ')');
     }
 }
 
@@ -3127,6 +3971,19 @@ fn roundMagnitude(
         .floor => {
             if (negative and fraction > 0) rounded = lower + 1.0;
         },
+        .half_ceil => {
+            if (fraction > 0.5 or (fraction == 0.5 and !negative)) {
+                rounded = lower + 1.0;
+            }
+        },
+        .half_floor => {
+            if (fraction > 0.5 or (fraction == 0.5 and negative)) {
+                rounded = lower + 1.0;
+            }
+        },
+        .half_trunc => {
+            if (fraction > 0.5) rounded = lower + 1.0;
+        },
         .unnecessary => {},
     }
     return rounded / scale;
@@ -3247,6 +4104,10 @@ fn appendGroupedDigits(
         .off => false,
         .auto, .on_aligned, .thousands => true,
         .min2 => length > primary + 1,
+        .locale => length > primary + @as(usize, if (locale.min_grouping > 1)
+            locale.min_grouping - 1
+        else
+            0),
     };
     if (!enabled or primary == 0 or length <= primary) {
         const start = output.items.len;
@@ -3436,7 +4297,9 @@ fn appendAffix(
         // ICU substitutes the localized symbols for pattern characters in
         // affixes; the localized minus sign carries RTL bidi marks.
         if (!in_quote and byte == '-') {
+            const start = output.items.len;
             try appendShort(allocator, output, locale.minus);
+            try recordField(allocator, fields, .sign, start, output.items.len);
             continue;
         }
         if (!in_quote and byte == '%') {
@@ -3907,6 +4770,335 @@ pub fn parseInt(
     return @intFromFloat(truncated);
 }
 
+/// Default CLDR numbering system for a locale (region-aware).
+pub fn defaultNumberingSystem(locale_name: []const u8) []const u8 {
+    const split = misc.splitNumberingSystem(locale_name);
+    if (split.system) |system| {
+        if (numbering_systems.find(system) != null) return system;
+    }
+    const base = findLocale(split.locale) orelse findLocale("en").?;
+    return base.numbering_system;
+}
+
+/// True when a CLDR numbering system identifier is available.
+pub fn numberingSystemSupported(name: []const u8) bool {
+    return numbering_systems.find(name) != null;
+}
+
+/// Plural category for a value formatted with `options` (matching the
+/// rounding and visible fraction digits used by the formatter).
+pub fn pluralCategoryForValue(
+    locale_name: []const u8,
+    value: f64,
+    options: Options,
+) plural.Category {
+    if (!std.math.isFinite(value)) return .other;
+    if (options.style == .compact) {
+        return misc.pluralCategory(locale_name, value);
+    }
+    var locale_storage: data.Locale = undefined;
+    const locale = resolveLocale(locale_name, &options, &locale_storage);
+    const pattern_text = switch (options.style) {
+        .decimal => locale.decimal_pattern,
+        .percent => locale.percent_pattern,
+        .currency => blk: {
+            const code = options.currency orelse break :blk locale.decimal_pattern;
+            const display_text = currencyDisplayText(
+                locale,
+                code,
+                options.currency_display,
+            );
+            break :blk currencyPatternText(locale, &options, display_text);
+        },
+        .scientific => locale.decimal_pattern,
+        .compact => unreachable,
+    };
+    const pattern = parsePatternCached(pattern_text) orelse return .other;
+    var min_fraction = options.min_fraction_digits orelse pattern.fraction_min;
+    var max_fraction = options.max_fraction_digits orelse pattern.fraction_max;
+    if (options.skeleton) {
+        if (options.min_fraction_digits == null) min_fraction = 0;
+        if (options.max_fraction_digits == null) max_fraction = 6;
+    }
+    if (options.style == .currency) {
+        const code = options.currency orelse return .other;
+        const digits = currencyDigits(code);
+        if (options.min_fraction_digits == null) min_fraction = digits;
+        if (options.max_fraction_digits == null) max_fraction = digits;
+    }
+    if (min_fraction > max_fraction) max_fraction = min_fraction;
+    if (max_fraction > 9) max_fraction = 9;
+    if (min_fraction > max_fraction) min_fraction = max_fraction;
+    const magnitude = @abs(value) *
+        @as(f64, @floatFromInt(pattern.multiplier));
+    return compactCategory(
+        locale_name,
+        magnitude,
+        max_fraction,
+        min_fraction,
+        0,
+        options.rounding_mode,
+    );
+}
+
+/// Plural category for an integer decimal digit string with visible
+/// fractional zeros (used by BigInt formatting).
+pub fn pluralCategoryForDigits(
+    locale_name: []const u8,
+    digits: []const u8,
+    fraction_digits: u8,
+) plural.Category {
+    var value: u64 = 0;
+    for (digits) |byte| {
+        if (byte < '0' or byte > '9') continue;
+        value = value *% 10 +% (byte - '0');
+    }
+    return plural.category(locale_name, .{
+        .n = @floatFromInt(value),
+        .i = value,
+        .v = fraction_digits,
+        .w = fraction_digits,
+        .f = 0,
+        .t = 0,
+        .e = 0,
+    });
+}
+
+fn stripLeadingZeros(digits: []const u8) []const u8 {
+    var index: usize = 0;
+    while (index + 1 < digits.len and digits[index] == '0') : (index += 1) {}
+    return digits[index..];
+}
+
+/// Format an arbitrary-precision integer (ASCII decimal digits, unsigned)
+/// using CLDR patterns, grouping, digits, and currency/percent affixes.
+pub fn formatDigitsAlloc(
+    allocator: std.mem.Allocator,
+    digits: []const u8,
+    negative: bool,
+    locale_name: []const u8,
+    options: Options,
+) Error![]u8 {
+    return formatDigitsFieldsAlloc(
+        allocator,
+        digits,
+        negative,
+        locale_name,
+        options,
+        null,
+    );
+}
+
+/// Like `formatDigitsAlloc`, recording formatted field byte ranges.
+pub fn formatDigitsFieldsAlloc(
+    allocator: std.mem.Allocator,
+    digits: []const u8,
+    negative_input: bool,
+    locale_name: []const u8,
+    options: Options,
+    fields: ?*std.ArrayList(NumberFieldPosition),
+) Error![]u8 {
+    if (fields) |list| list.clearRetainingCapacity();
+    if (options.style == .compact or options.style == .scientific) {
+        return error.InvalidPattern;
+    }
+    const clean = stripLeadingZeros(digits);
+    var locale_storage: data.Locale = undefined;
+    const locale = resolveLocale(locale_name, &options, &locale_storage);
+
+    if (options.style == .currency and options.currency_display == .name) {
+        const code = options.currency orelse return error.MissingCurrency;
+        const fraction_digits = options.max_fraction_digits orelse
+            currencyDigits(code);
+        const min_fraction = options.min_fraction_digits orelse fraction_digits;
+        const category = pluralCategoryForDigits(
+            locale_name,
+            clean,
+            min_fraction,
+        );
+        const negative = switch (options.sign) {
+            .never => false,
+            else => negative_input,
+        };
+        const show_plus = !negative and switch (options.sign) {
+            .always, .accounting_always => true,
+            .except_zero => !(clean.len == 1 and clean[0] == '0'),
+            else => false,
+        };
+        var output = std.ArrayList(u8).empty;
+        errdefer output.deinit(allocator);
+        if (negative) {
+            const start = output.items.len;
+            try appendShort(allocator, &output, locale.minus);
+            try recordField(allocator, fields, .sign, start, output.items.len);
+        } else if (show_plus) {
+            const start = output.items.len;
+            try appendShort(allocator, &output, locale.plus);
+            try recordField(allocator, fields, .sign, start, output.items.len);
+        }
+        var name: []const u8 = code;
+        if (currencyEntry(locale, code)) |entry| {
+            name = entry.names[@intFromEnum(category)];
+            if (name.len == 0) {
+                name = entry.names[@intFromEnum(plural.Category.other)];
+            }
+            if (name.len == 0) name = code;
+        }
+        var unit_pattern = locale.currency_unit_patterns[@intFromEnum(category)];
+        if (unit_pattern.len == 0) {
+            unit_pattern = locale.currency_unit_patterns[
+                @intFromEnum(plural.Category.other)
+            ];
+        }
+        if (unit_pattern.len == 0) unit_pattern = "{0} {1}";
+        const zeros = try allocator.alloc(u8, min_fraction);
+        defer allocator.free(zeros);
+        @memset(zeros, '0');
+        const decimal_pattern = parsePatternCached(locale.decimal_pattern) orelse
+            return error.InvalidPattern;
+        var index: usize = 0;
+        while (index < unit_pattern.len) {
+            if (unit_pattern[index] == '{' and index + 2 < unit_pattern.len and
+                unit_pattern[index + 2] == '}')
+            {
+                switch (unit_pattern[index + 1]) {
+                    '0' => {
+                        var inner_fields: std.ArrayList(NumberFieldPosition) = .empty;
+                        defer inner_fields.deinit(allocator);
+                        try formatPartsInto(
+                            allocator,
+                            clean,
+                            zeros,
+                            min_fraction,
+                            false,
+                            false,
+                            decimal_pattern,
+                            locale,
+                            "",
+                            options.use_grouping,
+                            options.grouping,
+                            options.integer_min_digits,
+                            options.integer_max_digits,
+                            locale.percent,
+                            if (fields != null) &inner_fields else null,
+                            &output,
+                        );
+                        if (fields) |list| {
+                            try list.appendSlice(allocator, inner_fields.items);
+                        }
+                        index += 3;
+                        continue;
+                    },
+                    '1' => {
+                        const name_start = output.items.len;
+                        try appendShort(allocator, &output, name);
+                        try recordField(
+                            allocator,
+                            fields,
+                            .currency,
+                            name_start,
+                            output.items.len,
+                        );
+                        index += 3;
+                        continue;
+                    },
+                    else => {},
+                }
+            }
+            try output.append(allocator, unit_pattern[index]);
+            index += 1;
+        }
+        return output.toOwnedSlice(allocator);
+    }
+
+    var display_text: []const u8 = "";
+    var pattern_text: []const u8 = "";
+    if (options.style == .currency) {
+        const code = options.currency orelse return error.MissingCurrency;
+        display_text = currencyDisplayText(
+            locale,
+            code,
+            options.currency_display,
+        );
+        pattern_text = currencyPatternText(locale, &options, display_text);
+    } else if (options.style == .percent) {
+        pattern_text = locale.percent_pattern;
+    } else {
+        pattern_text = locale.decimal_pattern;
+    }
+    var pattern = parsePatternCached(pattern_text) orelse
+        return error.InvalidPattern;
+    if (options.style == .percent and !options.percent_scale) {
+        pattern.multiplier = 1;
+    }
+    var min_fraction = options.min_fraction_digits orelse pattern.fraction_min;
+    var max_fraction = options.max_fraction_digits orelse pattern.fraction_max;
+    if (options.skeleton) {
+        if (options.min_fraction_digits == null) min_fraction = 0;
+        if (options.max_fraction_digits == null) max_fraction = 6;
+    }
+    if (options.style == .currency) {
+        const code = options.currency orelse return error.MissingCurrency;
+        const digits_count = currencyDigits(code);
+        if (options.min_fraction_digits == null) min_fraction = digits_count;
+        if (options.max_fraction_digits == null) max_fraction = digits_count;
+    }
+    if (min_fraction > max_fraction) max_fraction = min_fraction;
+    if (max_fraction > 9) max_fraction = 9;
+    if (min_fraction > max_fraction) min_fraction = max_fraction;
+
+    var scaled_digits = clean;
+    var owned_scaled: ?[]u8 = null;
+    defer if (owned_scaled) |owned| allocator.free(owned);
+    if (options.style == .percent and pattern.multiplier == 100) {
+        const scaled = try allocator.alloc(u8, clean.len + 2);
+        @memcpy(scaled[0..clean.len], clean);
+        scaled[clean.len] = '0';
+        scaled[clean.len + 1] = '0';
+        scaled_digits = scaled;
+        owned_scaled = scaled;
+    }
+    if (options.strip_if_integer) {
+        min_fraction = 0;
+        max_fraction = 0;
+    }
+    const zeros = try allocator.alloc(u8, min_fraction);
+    defer allocator.free(zeros);
+    @memset(zeros, '0');
+
+    const negative = switch (options.sign) {
+        .never => false,
+        else => negative_input,
+    };
+    const show_plus = !negative and switch (options.sign) {
+        .always, .accounting_always => true,
+        .except_zero => !(scaled_digits.len == 1 and scaled_digits[0] == '0'),
+        else => false,
+    };
+    var output = std.ArrayList(u8).empty;
+    errdefer output.deinit(allocator);
+    try formatPartsInto(
+        allocator,
+        scaled_digits,
+        zeros,
+        min_fraction,
+        negative,
+        show_plus,
+        pattern,
+        locale,
+        display_text,
+        options.use_grouping,
+        options.grouping,
+        options.integer_min_digits,
+        options.integer_max_digits,
+        if (options.permille) "\u{2030}" else locale.percent,
+        fields,
+        &output,
+    );
+    return output.toOwnedSlice(allocator);
+}
+
+
 test "localized number parsing" {
     const testing = @import("std").testing;
 
@@ -4215,7 +5407,9 @@ test "skeleton field positions" {
     );
     defer allocator.free(compact);
     try testing.expectEqualStrings("1.2K", compact);
-    try testing.expectEqual(@as(usize, 0), compact_fields.items.len);
+    try testing.expectEqual(@as(usize, 4), compact_fields.items.len);
+    try testing.expectEqual(NumberField.integer, compact_fields.items[0].field);
+    try testing.expectEqual(NumberField.compact, compact_fields.items[3].field);
 }
 
 test "scientific and compact formatting" {
@@ -4352,7 +5546,7 @@ test "currency display and accounting" {
         .accounting = true,
     });
     defer allocator.free(accounting_name);
-    try testing.expectEqualStrings("(1,234.50 US dollars)", accounting_name);
+    try testing.expectEqualStrings("-1,234.50 US dollars", accounting_name);
 
     const german_code = try formatAlloc(allocator, 1234.5, "de", .{
         .style = .currency,
@@ -5026,4 +6220,193 @@ test "floorLog10 matches the libm result" {
         const expected: i32 = @intFromFloat(@floor(@log10(value)));
         try testing.expectEqual(expected, floorLog10(value));
     }
+}
+
+test "regional locale data and narrow currency symbols" {
+    const testing = @import("std").testing;
+    const allocator = testing.allocator;
+
+    const ar_dec = try formatAlloc(allocator, 1234567.5, "ar-EG", .{});
+    defer allocator.free(ar_dec);
+    try testing.expectEqualStrings("\u{661}\u{66c}\u{662}\u{663}\u{664}\u{66c}\u{665}\u{666}\u{667}\u{66b}\u{665}", ar_dec);
+
+    const ar_cur = try formatAlloc(allocator, 1, "ar-EG", .{
+        .style = .currency,
+        .currency = "USD",
+    });
+    defer allocator.free(ar_cur);
+    try testing.expectEqualStrings("\u{200f}\u{661}\u{66b}\u{660}\u{660}\u{a0}US$", ar_cur);
+
+    const ar_neg = try formatAlloc(allocator, -12, "ar-EG", .{
+        .style = .currency,
+        .currency = "USD",
+    });
+    defer allocator.free(ar_neg);
+    try testing.expectEqualStrings("\u{61c}-\u{200f}\u{661}\u{662}\u{66b}\u{660}\u{660}\u{a0}US$", ar_neg);
+
+    const ar_pct = try formatAlloc(allocator, 0.25, "ar-EG", .{ .style = .percent });
+    defer allocator.free(ar_pct);
+    try testing.expectEqualStrings("\u{662}\u{665}\u{66a}\u{61c}", ar_pct);
+
+    const gb_usd = try formatAlloc(allocator, 1, "en-GB", .{
+        .style = .currency,
+        .currency = "USD",
+    });
+    defer allocator.free(gb_usd);
+    try testing.expectEqualStrings("US$1.00", gb_usd);
+
+    const gb_narrow = try formatAlloc(allocator, 1, "en-GB", .{
+        .style = .currency,
+        .currency = "USD",
+        .currency_display = .narrow_symbol,
+    });
+    defer allocator.free(gb_narrow);
+    try testing.expectEqualStrings("$1.00", gb_narrow);
+
+    const cad_narrow = try formatAlloc(allocator, 1, "en-US", .{
+        .style = .currency,
+        .currency = "CAD",
+        .currency_display = .narrow_symbol,
+    });
+    defer allocator.free(cad_narrow);
+    try testing.expectEqualStrings("$1.00", cad_narrow);
+
+    const fr_egp_narrow = try formatAlloc(allocator, 1, "fr", .{
+        .style = .currency,
+        .currency = "EGP",
+        .currency_display = .narrow_symbol,
+    });
+    defer allocator.free(fr_egp_narrow);
+    try testing.expectEqualStrings("1,00\u{a0}\u{a3}E", fr_egp_narrow);
+
+    const mx_usd = try formatAlloc(allocator, 1, "es-MX", .{
+        .style = .currency,
+        .currency = "USD",
+    });
+    defer allocator.free(mx_usd);
+    try testing.expectEqualStrings("USD\u{a0}1.00", mx_usd);
+
+    try testing.expectEqualStrings("arab", defaultNumberingSystem("ar-EG"));
+    try testing.expectEqualStrings("latn", defaultNumberingSystem("en-US"));
+    try testing.expect(numberingSystemSupported("deva"));
+    try testing.expect(!numberingSystemSupported("nope"));
+}
+
+test "additional rounding modes and sign display" {
+    const testing = @import("std").testing;
+    const allocator = testing.allocator;
+
+    const cases = [_]struct {
+        value: f64,
+        mode: RoundingMode,
+        sign: SignMode = .auto,
+        expected: []const u8,
+    }{
+        .{ .value = 1.5, .mode = .half_ceil, .expected = "2" },
+        .{ .value = -1.5, .mode = .half_ceil, .expected = "-1" },
+        .{ .value = 1.5, .mode = .half_floor, .expected = "1" },
+        .{ .value = -1.5, .mode = .half_floor, .expected = "-2" },
+        .{ .value = 1.5, .mode = .half_trunc, .expected = "1" },
+        .{ .value = -1.5, .mode = .half_trunc, .expected = "-1" },
+        .{ .value = -12, .mode = .half_even, .sign = .never, .expected = "12" },
+        .{ .value = -0.0, .mode = .half_even, .sign = .negative, .expected = "0" },
+        .{ .value = -0.0, .mode = .half_even, .sign = .auto, .expected = "-0" },
+    };
+    for (cases) |case| {
+        const text = try formatAlloc(allocator, case.value, "en", .{
+            .max_fraction_digits = 0,
+            .min_fraction_digits = 0,
+            .rounding_mode = case.mode,
+            .sign = case.sign,
+        });
+        defer allocator.free(text);
+        try testing.expectEqualStrings(case.expected, text);
+    }
+}
+
+test "fields for currency names, compact and scientific" {
+    const testing = @import("std").testing;
+    const allocator = testing.allocator;
+
+    var fields: std.ArrayList(NumberFieldPosition) = .empty;
+    defer fields.deinit(allocator);
+
+    const name = try formatFieldsAlloc(allocator, 1, "en", .{
+        .style = .currency,
+        .currency = "USD",
+        .currency_display = .name,
+    }, &fields);
+    defer allocator.free(name);
+    try testing.expectEqualStrings("1.00 US dollars", name);
+    try testing.expectEqual(@as(usize, 4), fields.items.len);
+    try testing.expectEqual(NumberField.currency, fields.items[3].field);
+
+    const compact = try formatFieldsAlloc(allocator, 1234567, "en", .{
+        .style = .compact,
+    }, &fields);
+    defer allocator.free(compact);
+    try testing.expectEqualStrings("1.2M", compact);
+    try testing.expectEqual(NumberField.compact, fields.items[3].field);
+
+    const scientific = try formatFieldsAlloc(allocator, 1234567, "en", .{
+        .style = .scientific,
+        .min_fraction_digits = 0,
+        .max_fraction_digits = 3,
+    }, &fields);
+    defer allocator.free(scientific);
+    try testing.expectEqualStrings("1.235E6", scientific);
+    try testing.expectEqual(@as(usize, 5), fields.items.len);
+    try testing.expectEqual(NumberField.exponent_separator, fields.items[3].field);
+    try testing.expectEqual(NumberField.exponent_integer, fields.items[4].field);
+}
+
+test "big integer digit formatting and plural helpers" {
+    const testing = @import("std").testing;
+    const allocator = testing.allocator;
+
+    const grouped = try formatDigitsAlloc(
+        allocator,
+        "12345678901234567890",
+        false,
+        "de-DE",
+        .{},
+    );
+    defer allocator.free(grouped);
+    try testing.expectEqualStrings("12.345.678.901.234.567.890", grouped);
+
+    const currency = try formatDigitsAlloc(allocator, "123", false, "en-US", .{
+        .style = .currency,
+        .currency = "USD",
+    });
+    defer allocator.free(currency);
+    try testing.expectEqualStrings("$123.00", currency);
+
+    const percent = try formatDigitsAlloc(allocator, "123", false, "en-US", .{
+        .style = .percent,
+    });
+    defer allocator.free(percent);
+    try testing.expectEqualStrings("12,300%", percent);
+
+    const name = try formatDigitsAlloc(allocator, "123", false, "en-US", .{
+        .style = .currency,
+        .currency = "USD",
+        .currency_display = .name,
+    });
+    defer allocator.free(name);
+    try testing.expectEqualStrings("123.00 US dollars", name);
+
+    try testing.expectEqual(
+        plural.Category.other,
+        pluralCategoryForValue("en-US", 1, .{
+            .min_fraction_digits = 1,
+            .max_fraction_digits = 1,
+        }),
+    );
+    try testing.expectEqual(
+        plural.Category.one,
+        pluralCategoryForValue("en-US", 1, .{
+            .min_fraction_digits = 0,
+            .max_fraction_digits = 3,
+        }),
+    );
 }

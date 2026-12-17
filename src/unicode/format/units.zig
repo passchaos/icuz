@@ -199,6 +199,28 @@ pub fn formatAlloc(
     return misc.replacePlaceholderAlloc(allocator, pattern, owned.items);
 }
 
+/// Unit pattern for an explicit plural category, with locale and English
+/// fallbacks. Returns a pattern containing `{0}` for the number placeholder.
+pub fn patternFor(
+    locale_name: []const u8,
+    unit: Unit,
+    style: Style,
+    category: plural.Category,
+) []const u8 {
+    var pattern: []const u8 = "";
+    if (localeRecord(locale_name)) |index| {
+        pattern = patternAt(index, unit, style, category);
+        if (pattern.len == 0) pattern = patternAt(index, unit, style, .other);
+    }
+    if (pattern.len == 0) {
+        if (findLocaleRecord("en")) |index| {
+            pattern = patternAt(index, unit, style, category);
+            if (pattern.len == 0) pattern = patternAt(index, unit, style, .other);
+        }
+    }
+    return pattern;
+}
+
 /// Apply a unit pattern to an already formatted number.
 pub fn applyNumberAlloc(
     allocator: std.mem.Allocator,
@@ -282,7 +304,7 @@ test "unit formatting" {
         .{ .value = 2, .unit = .hour, .locale = "fr", .style = .long, .expected = "2\u{00A0}heures" },
         .{ .value = 5, .unit = .meter, .locale = "zh", .style = .long, .expected = "5米" },
         .{ .value = 2, .unit = .hour, .locale = "zh", .style = .long, .expected = "2小时" },
-        .{ .value = 5, .unit = .meter, .locale = "en-GB", .style = .long, .expected = "5 meters" },
+        .{ .value = 5, .unit = .meter, .locale = "en-GB", .style = .long, .expected = "5 metres" },
         .{ .value = 5, .unit = .meter, .locale = "zz", .style = .long, .expected = "5 meters" },
     };
 
@@ -451,4 +473,24 @@ test "narrow unit patterns" {
     );
     defer allocator.free(german);
     try testing.expectEqualStrings("5 m", german);
+}
+
+test "unit pattern lookup" {
+    const testing = @import("std").testing;
+    try testing.expectEqualStrings(
+        "{0}\u{516c}\u{91cc}",
+        patternFor("zh-CN", .kilometer, .long, .other),
+    );
+    try testing.expectEqualStrings(
+        "\u{645}\u{62a}\u{631}\u{627}\u{646}",
+        patternFor("ar-EG", .meter, .short, .two),
+    );
+    try testing.expectEqualStrings(
+        "{0} kilometre",
+        patternFor("en-GB", .kilometer, .long, .one),
+    );
+    try testing.expectEqualStrings(
+        "{0} metres",
+        patternFor("en-GB", .meter, .long, .other),
+    );
 }

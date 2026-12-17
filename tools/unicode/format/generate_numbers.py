@@ -22,7 +22,10 @@ CATEGORIES = ("zero", "one", "two", "few", "many", "other")
 COMPACT_MAGNITUDES = tuple(10**power for power in range(3, 15))
 
 LOCALES = (
-    "af", "ak", "am", "ar", "az", "be", "bg", "bn", "bs", "ca", "ccp",
+    "af", "ak", "am", "ar", "ar-AE", "ar-BH", "ar-DJ", "ar-DZ", "ar-EG",
+    "ar-IQ", "ar-JO", "ar-KW", "ar-LB", "ar-LY", "ar-MA", "ar-OM", "ar-PS",
+    "ar-QA", "ar-SA", "ar-SD", "ar-SY", "ar-TN", "ar-YE", "az", "be", "bg",
+    "bn", "bn-IN", "bs", "ca", "ccp",
     "chr", "cs", "cy", "da", "de", "de-AT", "de-CH", "ee", "el", "en",
     "en-001", "en-AU", "en-CA", "en-GB", "en-IN", "eo", "es", "es-419",
     "es-MX", "et", "eu", "fa", "fa-AF", "ff", "fi", "fil", "fo", "fr",
@@ -31,7 +34,7 @@ LOCALES = (
     "ky", "lb", "lo", "lrc", "lt", "lv", "mk", "ml", "mn", "mr", "ms",
     "mt", "my", "nb", "ne", "nl", "nl-BE", "nn", "no", "pa", "pl", "ps",
     "pt", "pt-PT", "qu", "ro", "ru", "se", "si", "sk", "sl", "sq", "sr",
-    "sr-Latn", "su", "sv", "sw", "ta", "te", "th", "tr", "uk", "ur",
+    "sr-Latn", "su", "sv", "sw", "sw-KE", "ta", "te", "th", "tr", "uk", "ur",
     "uz", "vec", "vi", "yue", "yue-Hans", "zh", "zh-Hant", "zu",
 )
 
@@ -313,11 +316,11 @@ def numbers_dict(element) -> dict:
     for child in element:
         tag = child.tag
         if tag == "defaultNumberingSystem":
-            if child.text:
+            if child.get("alt") is None and child.text:
                 result["defaultNumberingSystem"] = child.text
             continue
         if tag == "minimumGroupingDigits":
-            if child.text:
+            if child.get("alt") is None and child.text:
                 result["minimumGroupingDigits"] = child.text
             continue
         number_system = child.get("numberSystem", "latn")

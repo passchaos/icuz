@@ -19,11 +19,12 @@ const string_length = readU32(16);
 const code_offset = header_len;
 const locale_offset = code_offset + @as(usize, currency_count) * 8;
 const entry_offset = locale_offset + @as(usize, locale_count) * 12;
-const strings_offset = entry_offset + @as(usize, entry_count) * 32;
+const entry_size = 36;
+const strings_offset = entry_offset + @as(usize, entry_count) * entry_size;
 
 comptime {
     if (blob.len < header_len or !std.mem.eql(u8, blob[0..4], "CJGD") or
-        blob[4] != 2)
+        blob[4] != 3)
     {
         @compileError("invalid currency data");
     }
@@ -34,6 +35,7 @@ comptime {
 
 pub const Entry = struct {
     symbol: []const u8,
+    narrow_symbol: []const u8,
     names: [6][]const u8,
 };
 
@@ -168,7 +170,7 @@ fn lookup(locale_name: []const u8, code: []const u8) ?Entry {
     var high: usize = low + readU16(base + 8);
     while (low < high) {
         const middle = low + (high - low) / 2;
-        const entry_base = entry_offset + middle * 32;
+        const entry_base = entry_offset + middle * entry_size;
         const index = readU16(entry_base);
         if (index < currency) {
             low = middle + 1;
@@ -177,10 +179,11 @@ fn lookup(locale_name: []const u8, code: []const u8) ?Entry {
         } else {
             var names: [6][]const u8 = undefined;
             for (0..6) |name_index| {
-                names[name_index] = strAt(readU32(entry_base + 8 + name_index * 4));
+                names[name_index] = strAt(readU32(entry_base + 12 + name_index * 4));
             }
             return .{
                 .symbol = strAt(readU32(entry_base + 4)),
+                .narrow_symbol = strAt(readU32(entry_base + 8)),
                 .names = names,
             };
         }
@@ -253,12 +256,27 @@ pub fn find(locale_name: []const u8, code: []const u8) ?Entry {
 }
 
 /// Localized currency symbol only. Callers that just need the symbol skip
-/// copying the 112-byte `Entry` that `find` returns by value.
+/// copying the 116-byte `Entry` that `find` returns by value.
 pub fn findSymbol(locale_name: []const u8, code: []const u8) ?[]const u8 {
     if (cachedSlot(locale_name, code)) |slot| {
         return if (slot.found) slot.entry.symbol else null;
     }
     return if (lookup(locale_name, code)) |entry| entry.symbol else null;
+}
+
+/// Localized narrow currency symbol (`symbol-alt-narrow`), falling back to
+/// the standard symbol when the locale defines no narrow variant.
+pub fn findNarrowSymbol(locale_name: []const u8, code: []const u8) ?[]const u8 {
+    if (cachedSlot(locale_name, code)) |slot| {
+        if (!slot.found) return null;
+        if (slot.entry.narrow_symbol.len != 0) return slot.entry.narrow_symbol;
+        return slot.entry.symbol;
+    }
+    if (lookup(locale_name, code)) |entry| {
+        if (entry.narrow_symbol.len != 0) return entry.narrow_symbol;
+        return entry.symbol;
+    }
+    return null;
 }
 
 /// CLDR currency code for an ISO 3166 region, such as "USD" for "US".
@@ -294,6 +312,15 @@ pub fn symbol(locale_name: []const u8, code: []const u8) []const u8 {
     return code;
 }
 
+/// Localized narrow currency symbol, falling back to the standard symbol and
+/// then the ISO code.
+pub fn narrowSymbol(locale_name: []const u8, code: []const u8) []const u8 {
+    if (findNarrowSymbol(locale_name, code)) |text| {
+        if (text.len != 0) return text;
+    }
+    return code;
+}
+
 /// Localized currency display name for a plural category, falling back to
 /// the `other` name and then the ISO code.
 pub fn name(
@@ -323,12 +350,20 @@ test "currency data" {
     try testing.expectEqual(@as(u8, 0), cashRounding("USD"));
     const usd = find("en", "USD").?;
     try testing.expectEqualStrings("$", usd.symbol);
+    try testing.expectEqualStrings("$", usd.narrow_symbol);
     try testing.expectEqualStrings("US dollars", usd.names[5]);
     const afn = find("fr", "AFN");
     try testing.expect(afn != null);
     try testing.expectEqualStrings("", afn.?.symbol);
     try testing.expectEqualStrings("afghanis afghan", afn.?.names[5]);
     try testing.expectEqualStrings("$", symbol("en", "USD"));
+    try testing.expectEqualStrings("CA$", symbol("en", "CAD"));
+    try testing.expectEqualStrings("$", narrowSymbol("en", "CAD"));
+    try testing.expectEqualStrings("US$", symbol("en-GB", "USD"));
+    try testing.expectEqualStrings("$", narrowSymbol("en-GB", "USD"));
+    try testing.expectEqualStrings("USD", symbol("es-MX", "USD"));
+    try testing.expectEqualStrings("$", symbol("bn-IN", "USD"));
+    try testing.expectEqualStrings("\u{00a3}E", narrowSymbol("fr", "EGP"));
     try testing.expectEqualStrings("XYZ", symbol("en", "XYZ"));
     try testing.expectEqualStrings(
         "US dollars",

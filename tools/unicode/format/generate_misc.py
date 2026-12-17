@@ -205,16 +205,20 @@ def parse_locale(archive: zipfile.ZipFile, locale: str) -> dict:
         code = currency.get("type")
         if not code:
             continue
-        # Only the standard symbol is used for currency formatting; CLDR
-        # marks narrow/variant symbols with alt attributes and ICU ignores
-        # them (falling back to the ISO code) when no standard symbol exists.
+        # CLDR stores the compact display symbol under alt="narrow"; the
+        # resolver falls back to the standard symbol and then the ISO code.
         symbol = ""
+        narrow_symbol = ""
         for symbol_element in currency.findall("symbol"):
-            if is_unconfirmed(symbol_element) or symbol_element.get("alt") is not None:
+            if is_unconfirmed(symbol_element):
                 continue
-            if symbol_element.text:
-                symbol = symbol_element.text
-            break
+            alt = symbol_element.get("alt")
+            if alt is None:
+                if not symbol and symbol_element.text:
+                    symbol = symbol_element.text
+            elif alt == "narrow":
+                if not narrow_symbol and symbol_element.text:
+                    narrow_symbol = symbol_element.text
         names: dict[str, str] = {}
         generic = None
         for display_name in currency.findall("displayName"):
@@ -232,6 +236,7 @@ def parse_locale(archive: zipfile.ZipFile, locale: str) -> dict:
             names["other"] = generic
         data["currencies"][code] = {
             "symbol": symbol,
+            "narrow_symbol": narrow_symbol,
             "names": names,
         }
 
@@ -333,8 +338,7 @@ def unit_pattern(layers, form, unit_id, category):
     return ""
 
 
-def resolve_units(locale_data, parent_data, root_data, units):
-    layers = [locale_data, parent_data, root_data]
+def resolve_units(layers, units):
     result = {}
     for unit_id in units:
         entry = {"long": {}, "short": {}, "narrow": {}}
@@ -378,14 +382,53 @@ def parse_currency_fractions(
     return result
 
 
-def resolve_currencies(locale_data, parent_data, root_data, codes):
-    layers = [locale_data, parent_data, root_data]
+CURRENCY_LOCALES = LOCALES + ("bn-IN", "sw-KE")
+
+CURRENCY_PARENT = {
+    **PARENT,
+    "bn-IN": "bn",
+    "sw-KE": "sw",
+    "en-001": "en",
+    "en-AU": "en-001",
+    "en-CA": "en-001",
+    "en-GB": "en-001",
+    "en-IN": "en-001",
+    "es-419": "es",
+    "es-MX": "es-419",
+}
+
+
+def currency_parent_chain(locale: str) -> list[str]:
+    chain = [locale]
+    current = locale
+    seen = {locale}
+    while current != "root":
+        if current in CURRENCY_PARENT:
+            current = CURRENCY_PARENT[current]
+        elif "-" in current or "_" in current:
+            current = current.replace("_", "-").split("-", 1)[0]
+        else:
+            current = "root"
+        if current in seen:
+            break
+        seen.add(current)
+        chain.append(current)
+    return chain
+
+
+def resolve_currencies(layers, codes):
     result = {}
     for code in codes:
         symbol = layer_value(
             layers,
             lambda data, code=code: data["currencies"].get(code, {}).get("symbol"),
         ) or ""
+        narrow_symbol = layer_value(
+            layers,
+            lambda data, code=code: data["currencies"].get(code, {}).get("narrow_symbol"),
+        ) or ""
+        if not narrow_symbol:
+            narrow_symbol = symbol
         names = {}
         for category in CATEGORIES:
             names[category] = layer_value(
@@ -395,7 +438,11 @@ def resolve_currencies(locale_data, parent_data, root_data, codes):
                     or data["currencies"].get(code, {}).get("names", {}).get("other")
                 ),
             ) or ""
-        result[code] = {"symbol": symbol, "names": names}
+        result[code] = {
+            "symbol": symbol,
+            "narrow_symbol": narrow_symbol,
+            "names": names,
+        }
     return result
 
 
@@ -435,12 +482,13 @@ def render_currencies(compiled, fractions, codes) -> bytes:
         for code in codes:
             entry = compiled[locale]["currencies"][code]
             names = [entry["names"][category] for category in CATEGORIES]
-            if not entry["symbol"] and not any(names):
+            if not entry["symbol"] and not entry["narrow_symbol"] and not any(names):
                 continue
             entry_bytes += struct.pack(
-                "<H2xIIIIIII",
+                "<H2xIIIIIIII",
                 code_index[code],
                 intern(entry["symbol"]),
+                intern(entry["narrow_symbol"]),
                 *(intern(name) for name in names),
             )
             entry_count += 1
@@ -456,7 +504,7 @@ def render_currencies(compiled, fractions, codes) -> bytes:
     header = bytearray(b"CJGD")
     header += struct.pack(
         "<B3xHHIII",
-        2,
+        3,
         len(compiled),
         len(codes),
         entry_count,
@@ -716,11 +764,15 @@ def main() -> int:
     units = all_units(archive)
     root_data = parse_locale(archive, "root")
     parsed: dict[str, dict] = {}
-    for locale in LOCALES:
+    for locale in CURRENCY_LOCALES:
         parsed[locale] = parse_locale(archive, locale)
     for locale in PARENT:
         if PARENT[locale] not in parsed:
             parsed[PARENT[locale]] = parse_locale(archive, PARENT[locale])
+    for locale in CURRENCY_LOCALES:
+        for ancestor in currency_parent_chain(locale):
+            if ancestor not in parsed:
+                parsed[ancestor] = parse_locale(archive, ancestor)
 
     compiled: dict[str, dict] = {}
     for locale in LOCALES:
@@ -734,19 +786,44 @@ def main() -> int:
             },
         )
         locale_data = parsed[locale]
+        currency_layers = [
+            parsed[name]
+            for name in currency_parent_chain(locale)
+            if name in parsed
+        ]
+        currency_layers.append(root_data)
+        unit_layers = [
+            parsed[name]
+            for name in currency_parent_chain(locale)
+            if name in parsed
+        ]
+        unit_layers.append(root_data)
         compiled[locale] = {
             "list": resolve_list(locale_data, parent, root_data),
             "relative": resolve_relative(locale_data, parent, root_data),
-            "units": resolve_units(locale_data, parent, root_data, units),
-            "currencies": resolve_currencies(
-                locale_data, parent, root_data, currency_codes
-            ),
+            "units": resolve_units(unit_layers, units),
+            "currencies": resolve_currencies(currency_layers, currency_codes),
+        }
+    for locale in CURRENCY_LOCALES:
+        if locale in compiled:
+            continue
+        currency_layers = [
+            parsed[name]
+            for name in currency_parent_chain(locale)
+            if name in parsed
+        ]
+        currency_layers.append(root_data)
+        compiled[locale] = {
+            "currencies": resolve_currencies(currency_layers, currency_codes),
         }
 
-    (out_dir / "list_data.zig").write_text(render_list(compiled), encoding="utf-8")
-    (out_dir / "relative_data.zig").write_text(render_relative(compiled), encoding="utf-8")
+    main_compiled = {
+        locale: compiled[locale] for locale in LOCALES
+    }
+    (out_dir / "list_data.zig").write_text(render_list(main_compiled), encoding="utf-8")
+    (out_dir / "relative_data.zig").write_text(render_relative(main_compiled), encoding="utf-8")
     (out_dir / "units_data.zig").write_text(render_units_zig(units), encoding="utf-8")
-    (out_dir / "units_data.bin").write_bytes(render_units_blob(compiled, units))
+    (out_dir / "units_data.bin").write_bytes(render_units_blob(main_compiled, units))
     (out_dir / "currencies_data.bin").write_bytes(
         render_currencies(
             compiled,
