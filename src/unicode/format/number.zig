@@ -4864,6 +4864,34 @@ pub fn pluralCategoryForDigits(
     });
 }
 
+/// Convert ASCII digits in `ascii` to a locale's numbering system while
+/// leaving other bytes untouched.
+pub fn formatAsciiDigitsAlloc(
+    allocator: std.mem.Allocator,
+    ascii: []const u8,
+    locale_name: []const u8,
+    numbering_system: ?[]const u8,
+) Error![]u8 {
+    var locale_storage: data.Locale = undefined;
+    const options = Options{ .numbering_system = numbering_system };
+    const locale = resolveLocale(locale_name, &options, &locale_storage);
+    var out = std.ArrayList(u8).empty;
+    errdefer out.deinit(allocator);
+    for (ascii) |byte| {
+        if (byte >= '0' and byte <= '9') {
+            var buffer: [4]u8 = undefined;
+            const length = std.unicode.utf8Encode(
+                locale.digits[byte - '0'],
+                &buffer,
+            ) catch return error.InvalidPattern;
+            try appendShort(allocator, &out, buffer[0..length]);
+        } else {
+            try out.append(allocator, byte);
+        }
+    }
+    return out.toOwnedSlice(allocator);
+}
+
 fn stripLeadingZeros(digits: []const u8) []const u8 {
     var index: usize = 0;
     while (index + 1 < digits.len and digits[index] == '0') : (index += 1) {}
@@ -6409,4 +6437,16 @@ test "big integer digit formatting and plural helpers" {
             .max_fraction_digits = 3,
         }),
     );
+
+    const arabic = try formatAsciiDigitsAlloc(allocator, "1:02:03", "ar-EG", null);
+    defer allocator.free(arabic);
+    try testing.expectEqualStrings("\u{0661}:\u{0660}\u{0662}:\u{0660}\u{0663}", arabic);
+
+    const latn = try formatAsciiDigitsAlloc(allocator, "1:02:03", "ar-EG", "latn");
+    defer allocator.free(latn);
+    try testing.expectEqualStrings("1:02:03", latn);
+
+    const deva = try formatAsciiDigitsAlloc(allocator, "12:34", "hi-IN", "deva");
+    defer allocator.free(deva);
+    try testing.expectEqualStrings("\u{0967}\u{0968}:\u{0969}\u{096A}", deva);
 }

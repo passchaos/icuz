@@ -71,9 +71,9 @@ STYLE_CHAINS = {
     "or": ("or",),
     "or-short": ("or-short", "or"),
     "or-narrow": ("or-narrow", "or-short", "or"),
-    "unit": ("unit",),
-    "unit-short": ("unit-short", "unit"),
-    "unit-narrow": ("unit-narrow", "unit-short", "unit"),
+    "unit": ("unit", "unit-short", "standard"),
+    "unit-short": ("unit-short", "unit", "standard"),
+    "unit-narrow": ("unit-narrow", "unit-short", "unit", "standard"),
 }
 
 LIST_PARTS = ("start", "middle", "end", "2")

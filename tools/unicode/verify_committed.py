@@ -568,7 +568,7 @@ GENERATORS = {
     "tools/unicode/format/generate_calendar_preferences.py": "edff8d33b1a3f17dfe9fd7e56a460fa9677b2cc2e1985b35e6c9cdd11e98eb64",
     "tools/unicode/format/generate_interval_skeleton_conformance.py": "2cbb221d881d6fc0662af3144eca7c89ae85b9e3543828ad3f9ee9d96f9f71c3",
     "tools/unicode/format/generate_date_skeleton_conformance.py": "110e2edf50276f021688c52b412ace55050dc86bf50914f0d55e6610f9a25c59",
-    "tools/unicode/format/generate_misc.py": "d6929aeed38ed82bf508f9e9002101fdd773695602fd399cb0a7b4df98699d79",
+    "tools/unicode/format/generate_misc.py": "c3b49f837116812d5106b234b067f5ac06db9711a89d74b7f7e2f308b19d44bb",
     "tools/unicode/format/generate_weekend.py": "070f632b8a485a9ca9b5ef3399bfc193b0daeaf96bedf6dd8726d7bbec83e472",
     "tools/unicode/format/generate_week.py": "0b50f890c53513a78eb93c5e59af694fc953461ff276cbf27e15dedb74d4b7f9",
     "tools/unicode/format/generate_gender.py": "06d218aa5dadc26674d72085c4b803a4badc5663dcf07cd17aa98bc9be5caba1",
@@ -688,7 +688,7 @@ GENERATED_TEXT = (
     GeneratedText(
         "src/unicode/format/list_data.zig",
         "tools/unicode/format/generate_misc.py",
-        "71e8ff9aebafca646d747e9032dc5a8a638b5dd389f5542ec3f3c8aa12325c93",
+        "db95ff4fcfb28c89babacdb9f56845aea019f0bbcbcb6f720a65a628f216d3dd",
     ),
     GeneratedText(
         "src/unicode/format/relative_data.zig",

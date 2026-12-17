@@ -25,6 +25,27 @@ pub const Options = struct {
 
 pub const Error = error{OutOfMemory};
 
+/// Raw CLDR list patterns for a locale and style (used by DurationFormat
+/// formatToParts to emit separator literals between unit items).
+pub const Patterns = struct {
+    start: []const u8,
+    middle: []const u8,
+    end: []const u8,
+    two: []const u8,
+};
+
+pub fn patternsFor(locale: []const u8, style: Style) Patterns {
+    const locale_data = misc.findLocale(data.locales, locale) orelse
+        misc.findLocale(data.locales, "en").?;
+    const part = locale_data.patterns[@intFromEnum(style)];
+    return .{
+        .start = part.start,
+        .middle = part.middle,
+        .end = part.end,
+        .two = part.two,
+    };
+}
+
 /// Format a list of strings with the locale's list patterns.
 pub fn formatAlloc(
     allocator: std.mem.Allocator,
@@ -195,6 +216,37 @@ test "list formatting covers additional locales" {
         defer allocator.free(result);
         try testing.expectEqualStrings(case.expected, result);
     }
+}
+
+test "list patterns and unit style fallback" {
+    const testing = @import("std").testing;
+    const allocator = testing.allocator;
+
+    const english = patternsFor("en", .standard);
+    try testing.expectEqualStrings("{0}, {1}", english.start);
+    try testing.expectEqualStrings("{0}, and {1}", english.end);
+    try testing.expectEqualStrings("{0} and {1}", english.two);
+
+    // CLDR 48 unit list styles inherit the standard patterns when a locale
+    // does not define its own unit list pattern.
+    const german = patternsFor("de", .unit);
+    try testing.expectEqualStrings("{0}, {1}", german.start);
+    try testing.expectEqualStrings("{0} und {1}", german.end);
+    const german_items = [_][]const u8{ "a", "b", "c" };
+    const german_text = try formatAlloc(allocator, &german_items, "de", .{
+        .style = .unit,
+    });
+    defer allocator.free(german_text);
+    try testing.expectEqualStrings("a, b und c", german_text);
+
+    const arabic = patternsFor("ar", .unit);
+    try testing.expectEqualStrings("{0}\u{060C} \u{0648}{1}", arabic.end);
+
+    const chinese = patternsFor("zh", .unit);
+    try testing.expectEqualStrings("{0}{1}", chinese.end);
+
+    const fallback = patternsFor("en-GB", .unit);
+    try testing.expectEqualStrings("{0}, {1}", fallback.end);
 }
 
 test "expanded locale list formatting" {

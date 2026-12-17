@@ -36,6 +36,7 @@ pub const PluralFormat = plural_format.PluralFormat;
 pub const decimal = @import("unicode/format/decimal.zig");
 pub const DecimalFormat = decimal.DecimalFormat;
 pub const list = @import("unicode/format/list.zig");
+pub const durations = @import("unicode/format/durations.zig");
 pub const relative = @import("unicode/format/relative.zig");
 pub const units = @import("unicode/format/units.zig");
 pub const charset = @import("unicode/charset.zig");

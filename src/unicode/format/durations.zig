@@ -211,6 +211,21 @@ fn formatUnits(
     });
 }
 
+/// Separator between clock fields in the locale's numeric duration pattern
+/// (for example `:` in `h:mm` or `.` in `h.mm`).
+pub fn numericSeparatorFor(locale_name: []const u8) []const u8 {
+    const locale = findLocale(locale_name) orelse return ":";
+    const pattern = locale.patterns[0];
+    var index: usize = 0;
+    while (index < pattern.len and pattern[index] != 'h' and pattern[index] != 'H') : (index += 1) {}
+    if (index >= pattern.len) return ":";
+    while (index < pattern.len and (pattern[index] == 'h' or pattern[index] == 'H')) : (index += 1) {}
+    const start = index;
+    while (index < pattern.len and pattern[index] != 'm' and pattern[index] != 'M') : (index += 1) {}
+    if (index >= pattern.len or index == start) return ":";
+    return pattern[start..index];
+}
+
 /// Duration broken into individual calendar and clock units.
 pub const Duration = struct {
     years: f64 = 0,
@@ -340,11 +355,11 @@ test "duration formatting" {
 
     const french = try formatDurationAlloc(allocator, 3661, "fr", .long);
     defer allocator.free(french);
-    try testing.expectEqualStrings("1\u{a0}heure, 1 minute, 1\u{a0}seconde", french);
+    try testing.expectEqualStrings("1\u{a0}heure, 1 minute et 1\u{a0}seconde", french);
 
     const russian = try formatDurationAlloc(allocator, 125, "ru", .long);
     defer allocator.free(russian);
-    try testing.expectEqualStrings("2 минуты, 5 секунд", russian);
+    try testing.expectEqualStrings("2 минуты 5 секунд", russian);
 
     const zero = try formatDurationAlloc(allocator, 0, "en", .long);
     defer allocator.free(zero);
@@ -428,7 +443,7 @@ test "multi-unit duration formatting" {
         .long,
     );
     defer allocator.free(de);
-    try testing.expectEqualStrings("1 Tag, 2 Stunden, 3 Minuten", de);
+    try testing.expectEqualStrings("1 Tag, 2 Stunden und 3 Minuten", de);
     const zero = try formatDurationUnitsAlloc(allocator, .{}, "en", .long);
     defer allocator.free(zero);
     try testing.expectEqualStrings("0 seconds", zero);
@@ -455,4 +470,15 @@ test "narrow duration units" {
     );
     defer allocator.free(text);
     try testing.expectEqualStrings("1d 2h", text);
+}
+
+test "numeric duration separator" {
+    const testing = @import("std").testing;
+    try testing.expectEqualStrings(":", numericSeparatorFor("en-US"));
+    try testing.expectEqualStrings(":", numericSeparatorFor("fr-CA"));
+    try testing.expectEqualStrings(".", numericSeparatorFor("da-DK"));
+    try testing.expectEqualStrings(".", numericSeparatorFor("fi-FI"));
+    try testing.expectEqualStrings(".", numericSeparatorFor("id-ID"));
+    try testing.expectEqualStrings(".", numericSeparatorFor("sv-SE"));
+    try testing.expectEqualStrings(":", numericSeparatorFor("unknown"));
 }
