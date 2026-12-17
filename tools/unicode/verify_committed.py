@@ -86,11 +86,11 @@ BLOBS = (
     Blob("src/unicode/format/durations_data.bin", b"CJQ0", 1, "198d8107e0ba7ef34711f69efac33717031f6dbd9f56ba1e3e9960acd040819b", version=(0, 0, 0)),
     Blob("src/unicode/format/duration_conformance.bin", b"CJQK", 1, "ee9149862fd9cb87cdea8c1dd17bcc24bde400ec661381a2453dc2e5c4fa5b71", version=(0, 0, 0)),
     Blob("src/unicode/format/numbering_conformance.bin", b"CJNS", 1, "c3de214ed4b258a56061dd27ff23f5247ac68ba49ab09eb7b890e3ce3382cb85", version=(0, 0, 0)),
-    Blob("src/unicode/format/display_names_data.bin", b"CJLD", 1, "61d7b61feaa1a456a0e2c260da9f26f3a7c9b773124ad3e020429fa691eacc6f", version=(0, 0, 0)),
+    Blob("src/unicode/format/display_names_data.bin", b"CJLD", 2, "3b15f7c0e37fe7c7e0c460a5dfaefb4b8f251ece650c25ab83b01242848b0c77", version=(0, 0, 0)),
     Blob("src/unicode/format/display_names_conformance.bin", b"CJLE", 1, "c002ac774516f08272a304cbff3e70353066d94c3b89bf05d4348c1d6d190600", version=(0, 0, 0)),
     Blob("src/unicode/format/likely_subtags_data.bin", b"CJL1", 1, "fb4541669bfad8afef1ebe5824c5e457aa226dd74545d4918a1e455afef6fdb6", version=(0, 0, 0)),
     Blob("src/unicode/format/likely_subtags_conformance.bin", b"CJLV", 1, "6f8b716f5a81967d1130c1b976179fdcd439db384120f807c8e6ba2ff8e078c1", version=(0, 0, 0)),
-    Blob("src/unicode/format/currencies_data.bin", b"CJGD", 3, "3134816f2cc749e70491554f9eebe3686bfb70a65a9233cccfd54f75c47c0dbf", version=(0, 0, 0)),
+    Blob("src/unicode/format/currencies_data.bin", b"CJGD", 4, "bb53c9f4d55bb56aad90456dab88ae8f8e321e28be07c173571bcdb407795873", version=(0, 0, 0)),
     Blob("src/unicode/format/currency_conformance.bin", b"CJR1", 1, "78e222788ef76723049db22c56889ac82d3686736757c3a987a54e09c2ee521b", version=(0, 0, 0)),
     Blob("src/unicode/format/skeleton_conformance.bin", b"CJKS", 1, "98118ddf80c90e49b9ea81ecffb7a9802adeca674bfebf7bb823b8abc3727113", version=(0, 0, 0)),
     Blob("src/unicode/format/range_data.bin", b"CJRG", 1, "bf3d9bd2c71b77dac15e8723025b65837b323b3e39db0368c22afbb1aafe9993", version=(0, 0, 0)),
@@ -560,7 +560,7 @@ GENERATORS = {
     "tools/unicode/format/generate_duration_conformance.py": "cb114a3635689cd37bc3bb752d0f0c3aae1d2557b72a4013ca2cb8b8be447c11",
     "tools/unicode/format/generate_numbering_systems.py": "60eebb96082479abd4f772a925a863bb201644f3d1e81952ea7d2d29ddb99e1e",
     "tools/unicode/format/generate_numbering_conformance.py": "fbf566c26b4945a2fee4576882034eb3239f58839889cbfcacd1764129d2fbee",
-    "tools/unicode/format/generate_display_names.py": "694cc3ed4a7de0ee9617c02c286ca7455b61a908172693f07f4572a52bb451f9",
+    "tools/unicode/format/generate_display_names.py": "c210c918afff71c929ddcc2e0da812510cebf4dfb0388abdddda856108b60203",
     "tools/unicode/format/generate_display_names_conformance.py": "18fce6ef8d0c79d629edd7e922c9f32e195c6dd70f7cae2fef76423442647a97",
     "tools/unicode/format/generate_likely_subtags.py": "aab79fd344e8397809fc1b1960c63ad6f80bca9b826d25366d20282a6729c268",
     "tools/unicode/format/generate_likely_subtags_conformance.py": "a7285f908b8c3f3bb60153ba1cb62c7aaa9fa5248734f04530864c8b48024ae6",
@@ -568,7 +568,7 @@ GENERATORS = {
     "tools/unicode/format/generate_calendar_preferences.py": "edff8d33b1a3f17dfe9fd7e56a460fa9677b2cc2e1985b35e6c9cdd11e98eb64",
     "tools/unicode/format/generate_interval_skeleton_conformance.py": "2cbb221d881d6fc0662af3144eca7c89ae85b9e3543828ad3f9ee9d96f9f71c3",
     "tools/unicode/format/generate_date_skeleton_conformance.py": "110e2edf50276f021688c52b412ace55050dc86bf50914f0d55e6610f9a25c59",
-    "tools/unicode/format/generate_misc.py": "c3b49f837116812d5106b234b067f5ac06db9711a89d74b7f7e2f308b19d44bb",
+    "tools/unicode/format/generate_misc.py": "f6ba17708835125f67010848c43a933416863e0d0601b64d28d658c402c8350b",
     "tools/unicode/format/generate_weekend.py": "070f632b8a485a9ca9b5ef3399bfc193b0daeaf96bedf6dd8726d7bbec83e472",
     "tools/unicode/format/generate_week.py": "0b50f890c53513a78eb93c5e59af694fc953461ff276cbf27e15dedb74d4b7f9",
     "tools/unicode/format/generate_gender.py": "06d218aa5dadc26674d72085c4b803a4badc5663dcf07cd17aa98bc9be5caba1",
@@ -693,7 +693,7 @@ GENERATED_TEXT = (
     GeneratedText(
         "src/unicode/format/relative_data.zig",
         "tools/unicode/format/generate_misc.py",
-        "379981cdab3292ab98ed5b9a7a8532d78808a297828d0e1807843d6e5582491a",
+        "8abe7e4dda8f99f98053cdcbf4e35a275564bbb54b4a2545de52302e19405198",
     ),
     GeneratedText(
         "src/unicode/format/units_data.zig",
@@ -1776,7 +1776,7 @@ def check_layout(blob: Blob, data: bytes) -> None:
         locale_count = struct.unpack_from("<H", data, 8)[0]
         entry_count = struct.unpack_from("<I", data, 12)[0]
         string_len = struct.unpack_from("<I", data, 16)[0]
-        assert 24 + locale_count * 42 + entry_count * 8 + string_len == len(data)
+        assert 24 + locale_count * 96 + entry_count * 8 + string_len == len(data)
     elif magic == b"CJLE":
         case_count = struct.unpack_from("<I", data, 8)[0]
         offset = 12
@@ -1804,7 +1804,7 @@ def check_layout(blob: Blob, data: bytes) -> None:
             24
             + currency_count * 8
             + locale_count * 12
-            + entry_count * 36
+            + entry_count * 40
             + string_len
             == len(data)
         )

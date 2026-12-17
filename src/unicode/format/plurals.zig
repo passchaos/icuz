@@ -94,6 +94,62 @@ pub fn ordinalCategoryForDecimalString(
     return ordinalCategory(locale, try parseDecimal(text));
 }
 
+/// Categories present in a locale's CLDR plural rule set, in CLDR order.
+pub fn categoriesFor(
+    locale: []const u8,
+    ordinal: bool,
+    out: *[6]Category,
+) []const Category {
+    var zero: []const u8 = "";
+    var one: []const u8 = "";
+    var two: []const u8 = "";
+    var few: []const u8 = "";
+    var many: []const u8 = "";
+    if (ordinal) {
+        const rules = ordinal_data.rules[0..];
+        const index = findRuleIndex(rules, locale) orelse {
+            out[0] = .other;
+            return out[0..1];
+        };
+        zero = rules[index].zero;
+        one = rules[index].one;
+        two = rules[index].two;
+        few = rules[index].few;
+        many = rules[index].many;
+    } else {
+        const rules = data.rules[0..];
+        const index = findRuleIndex(rules, locale) orelse {
+            out[0] = .other;
+            return out[0..1];
+        };
+        zero = rules[index].zero;
+        one = rules[index].one;
+        two = rules[index].two;
+        few = rules[index].few;
+        many = rules[index].many;
+    }
+    const entries = [_]struct {
+        text: []const u8,
+        category: Category,
+    }{
+        .{ .text = zero, .category = .zero },
+        .{ .text = one, .category = .one },
+        .{ .text = two, .category = .two },
+        .{ .text = few, .category = .few },
+        .{ .text = many, .category = .many },
+    };
+    var count: usize = 0;
+    for (entries) |entry| {
+        if (entry.text.len != 0) {
+            out[count] = entry.category;
+            count += 1;
+        }
+    }
+    out[count] = .other;
+    count += 1;
+    return out[0..count];
+}
+
 fn integerOperands(value: i64) Operands {
     const magnitude: u64 = @abs(value);
     return .{
@@ -642,6 +698,31 @@ const Parser = struct {
         return true;
     }
 };
+
+test "plural categories list matches CLDR rules" {
+    const testing = @import("std").testing;
+    var buffer: [6]Category = undefined;
+    const english = categoriesFor("en", false, &buffer);
+    try testing.expectEqualSlices(Category, &.{ .one, .other }, english);
+    const french = categoriesFor("fr", false, &buffer);
+    try testing.expectEqualSlices(
+        Category,
+        &.{ .one, .many, .other },
+        french,
+    );
+    const arabic = categoriesFor("ar", false, &buffer);
+    try testing.expectEqualSlices(
+        Category,
+        &.{ .zero, .one, .two, .few, .many, .other },
+        arabic,
+    );
+    const ordinal = categoriesFor("en", true, &buffer);
+    try testing.expectEqualSlices(
+        Category,
+        &.{ .one, .two, .few, .other },
+        ordinal,
+    );
+}
 
 test "compiled plural rules match the parser" {
     const testing = @import("std").testing;

@@ -23,6 +23,7 @@ pub const locale = @import("unicode/locale.zig");
 pub const spoof = @import("unicode/spoof.zig");
 pub const idna = @import("unicode/idna.zig");
 pub const plural = @import("unicode/format/plurals.zig");
+pub const plural_ranges = @import("unicode/format/plural_ranges.zig");
 pub const number = @import("unicode/format/number.zig");
 pub const date = @import("unicode/format/dates.zig");
 pub const message = @import("unicode/format/message.zig");

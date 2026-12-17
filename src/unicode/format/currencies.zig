@@ -19,12 +19,12 @@ const string_length = readU32(16);
 const code_offset = header_len;
 const locale_offset = code_offset + @as(usize, currency_count) * 8;
 const entry_offset = locale_offset + @as(usize, locale_count) * 12;
-const entry_size = 36;
+const entry_size = 40;
 const strings_offset = entry_offset + @as(usize, entry_count) * entry_size;
 
 comptime {
     if (blob.len < header_len or !std.mem.eql(u8, blob[0..4], "CJGD") or
-        blob[4] != 3)
+        blob[4] != 4)
     {
         @compileError("invalid currency data");
     }
@@ -37,6 +37,7 @@ pub const Entry = struct {
     symbol: []const u8,
     narrow_symbol: []const u8,
     names: [6][]const u8,
+    generic_name: []const u8,
 };
 
 fn readU16(offset: usize) u16 {
@@ -185,6 +186,7 @@ fn lookup(locale_name: []const u8, code: []const u8) ?Entry {
                 .symbol = strAt(readU32(entry_base + 4)),
                 .narrow_symbol = strAt(readU32(entry_base + 8)),
                 .names = names,
+                .generic_name = strAt(readU32(entry_base + 36)),
             };
         }
     }
@@ -335,6 +337,30 @@ pub fn name(
         if (other.len != 0) return other;
     }
     return code;
+}
+
+/// Generic CLDR display name for a currency (used by Intl.DisplayNames),
+/// falling back to the singular/plural name and then null when unknown.
+pub fn genericName(locale_name: []const u8, code: []const u8) ?[]const u8 {
+    if (find(locale_name, code)) |entry| {
+        if (entry.generic_name.len != 0) return entry.generic_name;
+        const one = entry.names[@intFromEnum(plural.Category.one)];
+        if (one.len != 0) return one;
+        const other = entry.names[@intFromEnum(plural.Category.other)];
+        if (other.len != 0) return other;
+    }
+    return null;
+}
+
+test "currency generic display names" {
+    const testing = @import("std").testing;
+    try testing.expectEqualStrings("US Dollar", genericName("en", "USD").?);
+    try testing.expectEqualStrings(
+        "dollar des \u{c9}tats-Unis",
+        genericName("fr", "USD").?,
+    );
+    try testing.expectEqualStrings("Euro", genericName("en", "EUR").?);
+    try testing.expect(genericName("en", "XYZ") == null);
 }
 
 test "currency data" {

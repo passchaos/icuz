@@ -78,7 +78,7 @@ STYLE_CHAINS = {
 
 LIST_PARTS = ("start", "middle", "end", "2")
 
-RELATIVE_UNITS = ("year", "month", "week", "day", "hour", "minute", "second")
+RELATIVE_UNITS = ("year", "quarter", "month", "week", "day", "hour", "minute", "second")
 CATEGORIES = ("zero", "one", "two", "few", "many", "other")
 
 
@@ -237,6 +237,7 @@ def parse_locale(archive: zipfile.ZipFile, locale: str) -> dict:
         data["currencies"][code] = {
             "symbol": symbol,
             "narrow_symbol": narrow_symbol,
+            "generic": generic or "",
             "names": names,
         }
 
@@ -438,9 +439,14 @@ def resolve_currencies(layers, codes):
                     or data["currencies"].get(code, {}).get("names", {}).get("other")
                 ),
             ) or ""
+        generic = layer_value(
+            layers,
+            lambda data, code=code: data["currencies"].get(code, {}).get("generic"),
+        ) or ""
         result[code] = {
             "symbol": symbol,
             "narrow_symbol": narrow_symbol,
+            "generic": generic,
             "names": names,
         }
     return result
@@ -485,11 +491,12 @@ def render_currencies(compiled, fractions, codes) -> bytes:
             if not entry["symbol"] and not entry["narrow_symbol"] and not any(names):
                 continue
             entry_bytes += struct.pack(
-                "<H2xIIIIIIII",
+                "<H2xIIIIIIIII",
                 code_index[code],
                 intern(entry["symbol"]),
                 intern(entry["narrow_symbol"]),
                 *(intern(name) for name in names),
+                intern(entry.get("generic", "")),
             )
             entry_count += 1
         id_offset = intern(locale)
@@ -504,7 +511,7 @@ def render_currencies(compiled, fractions, codes) -> bytes:
     header = bytearray(b"CJGD")
     header += struct.pack(
         "<B3xHHIII",
-        3,
+        4,
         len(compiled),
         len(codes),
         entry_count,
@@ -599,9 +606,9 @@ def render_relative(compiled: dict[str, dict]) -> str:
         "",
         "pub const Locale = struct {",
         "    id: []const u8,",
-        "    fields: [7]Field,",
-        "    short_fields: [7]?Field,",
-        "    narrow_fields: [7]?Field,",
+        "    fields: [8]Field,",
+        "    short_fields: [8]?Field,",
+        "    narrow_fields: [8]?Field,",
         "};",
         "",
         "pub const locales = [_]Locale{",

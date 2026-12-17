@@ -6,7 +6,7 @@ const misc = @import("misc.zig");
 const number = @import("number.zig");
 const plural = @import("plurals.zig");
 
-pub const Unit = enum { year, month, week, day, hour, minute, second };
+pub const Unit = enum { year, quarter, month, week, day, hour, minute, second };
 
 pub const Numeric = enum {
     /// Use "yesterday"/"today"/"tomorrow" style text for -1/0/1.
@@ -20,9 +20,89 @@ pub const Style = enum { long, short, narrow };
 pub const Options = struct {
     numeric: Numeric = .auto,
     style: Style = .long,
+    numbering_system: ?[]const u8 = null,
 };
 
 pub const Error = error{ OutOfMemory, InvalidPattern, MissingCurrency };
+
+fn fieldFor(locale_data: *const data.Locale, unit_index: usize, style: Style) data.Field {
+    return switch (style) {
+        .long => locale_data.fields[unit_index],
+        .short => locale_data.short_fields[unit_index] orelse
+            locale_data.fields[unit_index],
+        .narrow => locale_data.narrow_fields[unit_index] orelse
+            locale_data.short_fields[unit_index] orelse
+            locale_data.fields[unit_index],
+    };
+}
+
+fn isSmallInteger(value: f64) bool {
+    return value == @floor(value) and value >= -1 and value <= 1;
+}
+
+fn isNegative(value: f64) bool {
+    return value < 0 or
+        (value == 0 and (@as(u64, @bitCast(value)) >> 63) != 0);
+}
+
+/// Relative text for numeric "auto" at -1/0/1, or null when the locale has no
+/// dedicated text and numeric patterns should be used.
+pub fn autoTextFor(
+    locale_name: []const u8,
+    value: f64,
+    unit: Unit,
+    style: Style,
+) ?[]const u8 {
+    _ = style;
+    if (!isSmallInteger(value)) return null;
+    const locale_data = misc.findLocale(data.locales, locale_name) orelse
+        misc.findLocale(data.locales, "en").?;
+    // Relative-type text ("yesterday") always comes from the long field, as
+    // in ICU's RelativeDateTimeFormatter.
+    const text_field = locale_data.fields[@intFromEnum(unit)];
+    const integer: i64 = @intFromFloat(value);
+    if (integer == -1 and text_field.past_relative.len != 0) {
+        return text_field.past_relative;
+    }
+    if (integer == 0 and text_field.now_relative.len != 0) {
+        return text_field.now_relative;
+    }
+    if (integer == 1 and text_field.future_relative.len != 0) {
+        return text_field.future_relative;
+    }
+    return null;
+}
+
+/// Numeric relative pattern for a value, unit, style and plural category.
+pub fn patternFor(
+    locale_name: []const u8,
+    value: f64,
+    unit: Unit,
+    style: Style,
+    category: plural.Category,
+) []const u8 {
+    const locale_data = misc.findLocale(data.locales, locale_name) orelse
+        misc.findLocale(data.locales, "en").?;
+    const field = fieldFor(locale_data, @intFromEnum(unit), style);
+    const patterns = if (isNegative(value)) field.past else field.future;
+    var pattern = patterns[@intFromEnum(category)];
+    if (pattern.len == 0) pattern = patterns[@intFromEnum(plural.Category.other)];
+    return pattern;
+}
+
+/// Number options used inside relative-time patterns.
+pub fn numberOptions(options: Options) number.Options {
+    var result = number.Options{};
+    result.style = .decimal;
+    result.min_fraction_digits = 0;
+    result.max_fraction_digits = 3;
+    result.rounding_mode = .half_even;
+    result.use_grouping = true;
+    result.grouping = .locale;
+    result.sign = .never;
+    result.numbering_system = options.numbering_system;
+    return result;
+}
 
 pub fn formatAlloc(
     allocator: std.mem.Allocator,
@@ -31,67 +111,113 @@ pub fn formatAlloc(
     locale: []const u8,
     options: Options,
 ) Error![]u8 {
-    const locale_data = misc.findLocale(data.locales, locale) orelse
-        misc.findLocale(data.locales, "en").?;
-    const unit_index = @intFromEnum(unit);
-    // Relative-type text ("yesterday") always comes from the long field, as
-    // in ICU's RelativeDateTimeFormatter; only the numeric patterns follow
-    // the requested width.
-    const text_field = locale_data.fields[unit_index];
-    const field = switch (options.style) {
-        .long => locale_data.fields[unit_index],
-        .short => locale_data.short_fields[unit_index] orelse
-            locale_data.fields[unit_index],
-        .narrow => locale_data.narrow_fields[unit_index] orelse
-            locale_data.short_fields[unit_index] orelse
-            locale_data.fields[unit_index],
-    };
-
-    if (options.numeric == .auto and isSmallInteger(value)) {
-        const integer: i64 = @intFromFloat(value);
-        if (integer == -1 and text_field.past_relative.len != 0) {
-            return allocator.dupe(u8, text_field.past_relative);
-        }
-        if (integer == 0 and text_field.now_relative.len != 0) {
-            return allocator.dupe(u8, text_field.now_relative);
-        }
-        if (integer == 1 and text_field.future_relative.len != 0) {
-            return allocator.dupe(u8, text_field.future_relative);
+    if (options.numeric == .auto) {
+        if (autoTextFor(locale, value, unit, options.style)) |text| {
+            return allocator.dupe(u8, text);
         }
     }
-
     const magnitude = @abs(value);
-    const category = misc.pluralCategory(locale, magnitude);
-    const patterns = if (value >= 0) field.future else field.past;
-    var pattern = patterns[@intFromEnum(category)];
-    if (pattern.len == 0) pattern = patterns[@intFromEnum(plural.Category.other)];
-
-    // The number is embedded in the relative pattern, so formatting it into a
-    // stack buffer avoids the intermediate allocation `formatAlloc` returns.
-    var stack: [256]u8 = undefined;
-    var fixed = std.heap.FixedBufferAllocator.init(&stack);
-    var number_buffer = std.ArrayList(u8).empty;
-    if (number.formatDecimalInto(
-        fixed.allocator(),
+    const number_options = numberOptions(options);
+    const category = number.pluralCategoryForValue(
+        locale,
+        magnitude,
+        number_options,
+    );
+    const pattern = patternFor(
+        locale,
+        value,
+        unit,
+        options.style,
+        category,
+    );
+    var fields: std.ArrayList(number.NumberFieldPosition) = .empty;
+    defer fields.deinit(allocator);
+    const number_text = try number.formatFieldsAlloc(
+        allocator,
         magnitude,
         locale,
-        &number_buffer,
-    )) |_| {
-        return misc.replacePlaceholderAlloc(
-            allocator,
-            pattern,
-            number_buffer.items,
-        );
-    } else |_| {}
-    var owned = std.ArrayList(u8).empty;
-    errdefer owned.deinit(allocator);
-    try number.formatDecimalInto(allocator, magnitude, locale, &owned);
-    defer owned.deinit(allocator);
-    return misc.replacePlaceholderAlloc(allocator, pattern, owned.items);
+        number_options,
+        &fields,
+    );
+    defer allocator.free(number_text);
+    return misc.replacePlaceholderAlloc(allocator, pattern, number_text);
 }
 
-fn isSmallInteger(value: f64) bool {
-    return value == @floor(value) and value >= -1 and value <= 1;
+test "relative time quarters, rounding and numbering systems" {
+    const testing = @import("std").testing;
+    const allocator = testing.allocator;
+    const quarter_auto = try formatAlloc(
+        allocator,
+        -1,
+        .quarter,
+        "en",
+        .{},
+    );
+    defer allocator.free(quarter_auto);
+    try testing.expectEqualStrings("last quarter", quarter_auto);
+    const quarter_future = try formatAlloc(
+        allocator,
+        2,
+        .quarter,
+        "en",
+        .{ .numeric = .always },
+    );
+    defer allocator.free(quarter_future);
+    try testing.expectEqualStrings("in 2 quarters", quarter_future);
+    const quarter_short = try formatAlloc(
+        allocator,
+        3,
+        .quarter,
+        "en",
+        .{ .numeric = .always, .style = .short },
+    );
+    defer allocator.free(quarter_short);
+    try testing.expectEqualStrings("in 3 qtrs.", quarter_short);
+    const rounded = try formatAlloc(
+        allocator,
+        1.0004,
+        .day,
+        "en",
+        .{ .numeric = .always },
+    );
+    defer allocator.free(rounded);
+    try testing.expectEqualStrings("in 1 day", rounded);
+    const tie = try formatAlloc(
+        allocator,
+        1.2345,
+        .day,
+        "en",
+        .{ .numeric = .always },
+    );
+    defer allocator.free(tie);
+    try testing.expectEqualStrings("in 1.234 days", tie);
+    const neg_zero = try formatAlloc(
+        allocator,
+        -0.0,
+        .day,
+        "en",
+        .{ .numeric = .always },
+    );
+    defer allocator.free(neg_zero);
+    try testing.expectEqualStrings("0 days ago", neg_zero);
+    const neg_zero_auto = try formatAlloc(
+        allocator,
+        -0.0,
+        .day,
+        "en",
+        .{ .numeric = .auto },
+    );
+    defer allocator.free(neg_zero_auto);
+    try testing.expectEqualStrings("today", neg_zero_auto);
+    const arabic_digits = try formatAlloc(
+        allocator,
+        2,
+        .day,
+        "en-US",
+        .{ .numeric = .always, .numbering_system = "arab" },
+    );
+    defer allocator.free(arabic_digits);
+    try testing.expectEqualStrings("in \u{662} days", arabic_digits);
 }
 
 test "relative time formatting" {

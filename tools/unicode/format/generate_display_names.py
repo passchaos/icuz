@@ -4,9 +4,10 @@
 Usage:
     generate_display_names.py cldr-common-48.zip out_dir
 
-Reads `localeDisplayNames` (languages, scripts, territories, variants, and
-display patterns) for each locale, resolves the parent chain, and emits a
-`CJLD` v1 blob.
+Reads `localeDisplayNames` (languages, scripts, territories, variants, types,
+and display patterns) and `dates/fields` for each locale, resolves the parent
+chain, and emits a `CJLD` v2 blob with long/short names, dialect names,
+calendar names, and date-time field names.
 """
 
 from __future__ import annotations
@@ -44,8 +45,21 @@ DEFAULT_PATTERN = "{0} ({1})"
 DEFAULT_SEPARATOR = "{0}, {1}"
 DEFAULT_KEY_TYPE = "{0}: {1}"
 
-MAPS = ("languages/language", "scripts/script", "territories/territory",
-        "variants/variant")
+# Map indices, mirrored by display_names.zig.
+LANG_LONG = 0
+LANG_SHORT = 1
+LANG_VARIANT = 2
+SCRIPT_LONG = 3
+SCRIPT_SHORT = 4
+REGION_LONG = 5
+REGION_SHORT = 6
+VARIANT_LONG = 7
+VARIANT_SHORT = 8
+CALENDAR = 9
+FIELD_LONG = 10
+FIELD_SHORT = 11
+FIELD_NARROW = 12
+MAP_COUNT = 13
 
 
 def parent_chain(locale: str) -> list[str]:
@@ -66,6 +80,14 @@ def parent_chain(locale: str) -> list[str]:
     if chain[-1] != "root":
         chain.append("root")
     return chain
+
+
+def normalize_field_type(raw: str) -> str:
+    if raw == "dayperiod":
+        return "dayPeriod"
+    if raw == "zone":
+        return "timeZoneName"
+    return raw
 
 
 def main() -> int:
@@ -95,7 +117,9 @@ def main() -> int:
     entry_count = 0
     with zipfile.ZipFile(archive_path) as archive:
         for locale in LOCALES:
-            merged = {tag: {} for tag in MAPS}
+            merged: list[dict[str, str]] = [
+                {} for _ in range(MAP_COUNT)
+            ]
             patterns = {
                 "pattern": DEFAULT_PATTERN,
                 "separator": DEFAULT_SEPARATOR,
@@ -109,39 +133,104 @@ def main() -> int:
                     continue
                 document = ET.fromstring(text)
                 display = document.find(".//localeDisplayNames")
-                if display is None:
-                    continue
-                for tag in MAPS:
-                    if name == "root":
-                        continue
-                    for element in display.findall(tag):
-                        if element.get("alt") or element.get("draft") == "unconfirmed":
-                            continue
-                        code = element.get("type")
-                        value = (element.text or "").strip()
-                        if code and value:
-                            merged[tag].setdefault(code, value)
-                element = display.find("localeDisplayPattern")
-                if element is not None:
-                    for key, tag in (
-                        ("pattern", "localePattern"),
-                        ("separator", "localeSeparator"),
-                        ("keytype", "localeKeyTypePattern"),
-                    ):
-                        value = element.findtext(tag)
-                        if value and patterns[key] == {
-                            "pattern": DEFAULT_PATTERN,
-                            "separator": DEFAULT_SEPARATOR,
-                            "keytype": DEFAULT_KEY_TYPE,
-                        }[key]:
-                            patterns[key] = value.strip()
+                if display is not None:
+                    if name != "root":
+                        for element in display.findall("languages/language"):
+                            if element.get("draft") == "unconfirmed":
+                                continue
+                            alt = element.get("alt")
+                            if alt is None:
+                                target = LANG_LONG
+                            elif alt == "short":
+                                target = LANG_SHORT
+                            elif alt == "variant":
+                                target = LANG_VARIANT
+                            else:
+                                continue
+                            code = element.get("type")
+                            value = (element.text or "").strip()
+                            if code and value:
+                                merged[target].setdefault(code, value)
+                        for tag, long_map, short_map in (
+                            ("scripts/script", SCRIPT_LONG, SCRIPT_SHORT),
+                            ("territories/territory", REGION_LONG, REGION_SHORT),
+                            ("variants/variant", VARIANT_LONG, VARIANT_SHORT),
+                        ):
+                            for element in display.findall(tag):
+                                if element.get("draft") == "unconfirmed":
+                                    continue
+                                alt = element.get("alt")
+                                if alt is None:
+                                    target = long_map
+                                elif alt == "short":
+                                    target = short_map
+                                else:
+                                    continue
+                                code = element.get("type")
+                                value = (element.text or "").strip()
+                                if code and value:
+                                    merged[target].setdefault(code, value)
+                        for element in display.findall("types/type"):
+                            if element.get("key") != "calendar":
+                                continue
+                            if element.get("draft") == "unconfirmed":
+                                continue
+                            if element.get("alt") is not None:
+                                continue
+                            if element.get("scope") == "core":
+                                continue
+                            code = element.get("type")
+                            value = (element.text or "").strip()
+                            if code and value:
+                                merged[CALENDAR].setdefault(code, value)
+                    element = display.find("localeDisplayPattern")
+                    if element is not None:
+                        for key, tag in (
+                            ("pattern", "localePattern"),
+                            ("separator", "localeSeparator"),
+                            ("keytype", "localeKeyTypePattern"),
+                        ):
+                            value = element.findtext(tag)
+                            if value and patterns[key] == {
+                                "pattern": DEFAULT_PATTERN,
+                                "separator": DEFAULT_SEPARATOR,
+                                "keytype": DEFAULT_KEY_TYPE,
+                            }[key]:
+                                patterns[key] = value.strip()
 
-            starts = []
-            counts = []
-            for tag in MAPS:
-                items = sorted(merged[tag].items())
-                starts.append(entry_count)
-                counts.append(len(items))
+                if name != "root":
+                    for field in document.findall(".//dates/fields/field"):
+                        if field.get("draft") == "unconfirmed":
+                            continue
+                        raw = field.get("type")
+                        if not raw:
+                            continue
+                        display_name = field.find("displayName")
+                        if display_name is None:
+                            continue
+                        if display_name.get("draft") == "unconfirmed":
+                            continue
+                        value = (display_name.text or "").strip()
+                        if not value:
+                            continue
+                        if raw.endswith("-short"):
+                            base = raw[: -len("-short")]
+                            target = FIELD_SHORT
+                        elif raw.endswith("-narrow"):
+                            base = raw[: -len("-narrow")]
+                            target = FIELD_NARROW
+                        else:
+                            base = raw
+                            target = FIELD_LONG
+                        merged[target].setdefault(
+                            normalize_field_type(base), value
+                        )
+
+            flat = []
+            for index in range(MAP_COUNT):
+                items = sorted(merged[index].items())
+                flat.append(entry_count)
+                flat.append(len(items))
                 for code, value in items:
                     entry_bytes += struct.pack(
                         "<II", intern(code), intern(value)
@@ -149,14 +238,11 @@ def main() -> int:
                     entry_count += 1
             id_offset = intern(locale)
             locale_bytes += struct.pack(
-                "<IBB I H I H I H I H III",
+                "<IBB" + "IH" * MAP_COUNT + "III",
                 id_offset,
                 len(locale.encode("utf-8")),
                 0,
-                starts[0], counts[0],
-                starts[1], counts[1],
-                starts[2], counts[2],
-                starts[3], counts[3],
+                *flat,
                 intern(patterns["pattern"]),
                 intern(patterns["separator"]),
                 intern(patterns["keytype"]),
@@ -164,7 +250,7 @@ def main() -> int:
     header = bytearray(b"CJLD")
     header += struct.pack(
         "<B3xH H I I I",
-        1,
+        2,
         len(LOCALES),
         0,
         entry_count,
