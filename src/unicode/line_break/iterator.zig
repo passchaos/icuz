@@ -286,8 +286,12 @@ pub const Iterator = struct {
                     // the run's first scalar.
                     self.state.previous_previous = self.state.previous;
                     self.state.previous = self.state.last;
+                    // Rules only inspect HistoryEntry.codepoint for U+25CC
+                    // dotted-circle and Aksara classes; an ideographic run
+                    // scalar never matches either, so skip the per-boundary
+                    // decode and store a neutral scalar.
                     self.state.last = .{
-                        .codepoint = decodeThree(self.text, start),
+                        .codepoint = 0,
                         .properties = cjk_ideograph_properties,
                         .class = .ideographic,
                     };
