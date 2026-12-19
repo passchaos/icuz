@@ -375,6 +375,36 @@ const Header = struct {
 
 const header = parseHeader();
 
+/// Common BMP CJK prose scalars are standalone extended-grapheme clusters
+/// unless an adjacent scalar extends them. Their three-byte encoding and
+/// stable UAX #29 classes let the iterator skip the property table for long
+/// Chinese/Japanese/Korean runs while non-CJK neighbors still take the full
+/// rule engine.
+inline fn simpleCjkAt(text: []const u8, offset: usize) ?u21 {
+    if (offset +| 3 > text.len) return null;
+    const first = text[offset];
+    if ((first & 0xf0) != 0xe0) return null;
+    const second = text[offset + 1];
+    const third = text[offset + 2];
+    if ((second & 0xc0) != 0x80 or (third & 0xc0) != 0x80) return null;
+    const codepoint: u21 = @intCast(
+        ((@as(u32, first) & 0x0f) << 12) |
+            ((@as(u32, second) & 0x3f) << 6) |
+            (@as(u32, third) & 0x3f),
+    );
+    if ((codepoint >= 0x3400 and codepoint <= 0x4dbf) or
+        (codepoint >= 0x4e00 and codepoint <= 0x9fff) or
+        (codepoint >= 0xf900 and codepoint <= 0xfa6d) or
+        (codepoint >= 0xfa70 and codepoint <= 0xfad9) or
+        (codepoint >= 0x3041 and codepoint <= 0x3096) or
+        (codepoint >= 0x30a1 and codepoint <= 0x30fa) or
+        (codepoint >= 0xac00 and codepoint <= 0xd7a3))
+    {
+        return codepoint;
+    }
+    return null;
+}
+
 pub const Iterator = struct {
     text: []const u8,
     cursor: usize = 0,
@@ -402,6 +432,13 @@ pub const Iterator = struct {
         {
             self.cursor = start + 1;
             return .{ .byte_start = start, .byte_len = 1 };
+        }
+        if (self.pending == null and simpleCjkAt(self.text, start) != null and
+            (start + 3 == self.text.len or self.text[start + 3] < 0x80 or
+                simpleCjkAt(self.text, start + 3) != null))
+        {
+            self.cursor = start + 3;
+            return .{ .byte_start = start, .byte_len = 3 };
         }
         const pending_used = self.pending != null;
         const first = self.pending orelse decode(self.text, self.cursor) orelse unreachable;
@@ -662,6 +699,59 @@ fn parseHeader() Header {
 
 fn readU16(offset: usize) u16 {
     return std.mem.readInt(u16, data[offset..][0..2], .little);
+}
+
+test "common CJK prose runs take the local grapheme fast path" {
+    const text = "中文abc日本語カタカナ한글";
+    const expected = [_][]const u8{
+        "中",
+        "文",
+        "a",
+        "b",
+        "c",
+        "日",
+        "本",
+        "語",
+        "カ",
+        "タ",
+        "カ",
+        "ナ",
+        "한",
+        "글",
+    };
+    var iterator = assumeValid(text);
+    for (expected) |cluster_text| {
+        const cluster = iterator.next().?;
+        try std.testing.expectEqualStrings(
+            cluster_text,
+            text[cluster.byte_start..][0..cluster.byte_len],
+        );
+    }
+    try std.testing.expect(iterator.next() == null);
+}
+
+test "simple CJK fast-path ranges are standalone grapheme clusters" {
+    var codepoint: u21 = 0x800;
+    while (codepoint <= 0xffff) : (codepoint += 1) {
+        if (codepoint >= 0xd800 and codepoint <= 0xdfff) continue;
+        var buffer: [8]u8 = undefined;
+        buffer[0] = 'A';
+        const len = std.unicode.utf8Encode(codepoint, buffer[1..]) catch unreachable;
+        if (simpleCjkAt(buffer[1..], 0) == null) continue;
+        buffer[1 + len] = 'A';
+        const mixed = buffer[0 .. 2 + len];
+        const mixed_view = BoundaryView.assumeValid(mixed);
+        try std.testing.expectEqual(@as(usize, 1), mixed_view.nextBoundary(0));
+        try std.testing.expectEqual(@as(usize, 1 + len), mixed_view.nextBoundary(1));
+        try std.testing.expectEqual(@as(usize, 2 + len), mixed_view.nextBoundary(1 + len));
+
+        var pair: [8]u8 = undefined;
+        @memcpy(pair[0..len], buffer[1 .. 1 + len]);
+        @memcpy(pair[len..][0..len], buffer[1 .. 1 + len]);
+        const pair_view = BoundaryView.assumeValid(pair[0 .. len * 2]);
+        try std.testing.expectEqual(@as(usize, len), pair_view.nextBoundary(0));
+        try std.testing.expectEqual(@as(usize, len * 2), pair_view.nextBoundary(len));
+    }
 }
 
 test "Unicode 17 grapheme conformance" {
