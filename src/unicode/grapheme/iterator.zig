@@ -58,6 +58,7 @@ pub const BoundaryView = struct {
         if (offset > self.text.len) return false;
         if (offset == 0 or offset == self.text.len) return true;
         if ((self.text[offset] & 0xc0) == 0x80) return false;
+        if (simpleGraphemeAt(self.text, offset) != null) return true;
 
         var iterator = graphemeIteratorWithTailoring(self.text, self.tailoring);
         while (iterator.next()) |cluster| {
@@ -71,6 +72,9 @@ pub const BoundaryView = struct {
     pub fn nextBoundary(self: BoundaryView, offset: usize) usize {
         const target = @min(offset, self.text.len);
         if (target == self.text.len) return self.text.len;
+        if (simpleGraphemeContainingOrAt(self.text, target)) |grapheme| {
+            return grapheme.end;
+        }
 
         var iterator = graphemeIteratorWithTailoring(self.text, self.tailoring);
         while (iterator.next()) |cluster| {
@@ -83,6 +87,9 @@ pub const BoundaryView = struct {
     pub fn previousBoundary(self: BoundaryView, offset: usize) usize {
         const target = @min(offset, self.text.len);
         if (target == 0) return 0;
+        if (simpleGraphemeBeforePosition(self.text, target)) |grapheme| {
+            return grapheme.start;
+        }
 
         var iterator = graphemeIteratorWithTailoring(self.text, self.tailoring);
         while (iterator.next()) |cluster| {
@@ -96,6 +103,13 @@ pub const BoundaryView = struct {
     pub fn nearestBoundary(self: BoundaryView, offset: usize) usize {
         const target = @min(offset, self.text.len);
         if (target == 0 or target == self.text.len) return target;
+        if (simpleGraphemeContainingOrAt(self.text, target)) |grapheme| {
+            if (target == grapheme.start or target == grapheme.end) return target;
+            return if (grapheme.end - target < target - grapheme.start)
+                grapheme.end
+            else
+                grapheme.start;
+        }
 
         var iterator = graphemeIteratorWithTailoring(self.text, self.tailoring);
         while (iterator.next()) |cluster| {
@@ -120,6 +134,27 @@ pub const BoundaryView = struct {
     ) usize {
         const target = @min(offset, self.text.len);
         if (count == 0 or target == self.text.len) return target;
+        if (simpleGraphemeContainingOrAt(self.text, target)) |first| {
+            var position = first.end;
+            var remaining = count - 1;
+            while (remaining > 0 and position < self.text.len) {
+                const grapheme = simpleGraphemeAt(self.text, position) orelse break;
+                position = grapheme.end;
+                remaining -= 1;
+            }
+            if (remaining == 0 or position >= self.text.len) return position;
+            const base = position;
+            var iterator = graphemeIteratorWithTailoring(
+                self.text[base..],
+                self.tailoring,
+            );
+            while (remaining > 0) {
+                const cluster = iterator.next() orelse return self.text.len;
+                position = base + cluster.byte_start + cluster.byte_len;
+                remaining -= 1;
+            }
+            return position;
+        }
 
         var remaining = count;
         var iterator = graphemeIteratorWithTailoring(self.text, self.tailoring);
@@ -170,6 +205,7 @@ pub const BoundaryView = struct {
         start: usize,
         end: usize,
     ) usize {
+        if (simpleCountClusters(self.text, start, end)) |count| return count;
         const limit = @min(end, self.text.len);
         const target = @min(start, limit);
         if (target == limit) return 0;
@@ -403,6 +439,124 @@ inline fn simpleCjkAt(text: []const u8, offset: usize) ?u21 {
         return codepoint;
     }
     return null;
+}
+
+const SimpleGrapheme = struct {
+    start: usize,
+    end: usize,
+};
+
+inline fn simpleCjkEndingAt(text: []const u8, end: usize) ?SimpleGrapheme {
+    if (end < 3) return null;
+    _ = simpleCjkAt(text, end - 3) orelse return null;
+    return .{ .start = end - 3, .end = end };
+}
+
+fn simpleGraphemeAt(text: []const u8, offset: usize) ?SimpleGrapheme {
+    if (offset >= text.len) return null;
+    const first = text[offset];
+    if (first < 0x80) {
+        if (first == '\r' or first == '\n') {
+            if (first == '\n' and offset > 0 and text[offset - 1] == '\r') {
+                return null;
+            }
+            if (first == '\r' and offset + 1 < text.len and
+                text[offset + 1] == '\n')
+            {
+                return .{ .start = offset, .end = offset + 2 };
+            }
+            return .{ .start = offset, .end = offset + 1 };
+        }
+        if (offset > 0 and text[offset - 1] >= 0x80 and
+            simpleCjkEndingAt(text, offset) == null)
+        {
+            return null;
+        }
+        if (offset + 1 < text.len and text[offset + 1] >= 0x80 and
+            simpleCjkAt(text, offset + 1) == null)
+        {
+            return null;
+        }
+        return .{ .start = offset, .end = offset + 1 };
+    }
+    _ = simpleCjkAt(text, offset) orelse return null;
+    const end = offset + 3;
+    if (end < text.len and text[end] >= 0x80 and
+        simpleCjkAt(text, end) == null)
+    {
+        return null;
+    }
+    if (offset > 0 and text[offset - 1] >= 0x80 and
+        simpleCjkEndingAt(text, offset) == null)
+    {
+        return null;
+    }
+    return .{ .start = offset, .end = end };
+}
+
+fn simpleGraphemeContainingOrAt(
+    text: []const u8,
+    offset: usize,
+) ?SimpleGrapheme {
+    if (offset >= text.len) return null;
+    if ((text[offset] & 0xc0) != 0x80) {
+        return simpleGraphemeAt(text, offset);
+    }
+    var sequence_start = offset;
+    while (sequence_start > 0 and
+        (text[sequence_start] & 0xc0) == 0x80)
+    {
+        sequence_start -= 1;
+    }
+    const grapheme = simpleGraphemeAt(text, sequence_start) orelse return null;
+    if (offset >= grapheme.end) return null;
+    return grapheme;
+}
+
+fn simpleGraphemeBeforePosition(
+    text: []const u8,
+    position: usize,
+) ?SimpleGrapheme {
+    if (position == 0 or position > text.len) return null;
+    const last_index = position - 1;
+    if (text[last_index] == '\n' and last_index > 0 and
+        text[last_index - 1] == '\r')
+    {
+        return .{ .start = last_index - 1, .end = last_index + 1 };
+    }
+    if ((text[last_index] & 0xc0) == 0x80) {
+        var sequence_start = last_index;
+        while (sequence_start > 0 and
+            (text[sequence_start] & 0xc0) == 0x80)
+        {
+            sequence_start -= 1;
+        }
+        const grapheme = simpleGraphemeAt(text, sequence_start) orelse
+            return null;
+        if (last_index >= grapheme.end) return null;
+        return grapheme;
+    }
+    return simpleGraphemeAt(text, last_index);
+}
+
+fn simpleCountClusters(
+    text: []const u8,
+    start: usize,
+    end: usize,
+) ?usize {
+    const limit = @min(end, text.len);
+    const target = @min(start, limit);
+    if (target == limit) return 0;
+    const first = simpleGraphemeContainingOrAt(text, target) orelse return null;
+    var count: usize = 1;
+    if (first.end >= limit) return count;
+    var position = first.end;
+    while (position < limit) {
+        const grapheme = simpleGraphemeAt(text, position) orelse return null;
+        count += 1;
+        position = grapheme.end;
+    }
+    return count;
 }
 
 pub const Iterator = struct {
@@ -752,6 +906,129 @@ test "simple CJK fast-path ranges are standalone grapheme clusters" {
         try std.testing.expectEqual(@as(usize, len), pair_view.nextBoundary(0));
         try std.testing.expectEqual(@as(usize, len * 2), pair_view.nextBoundary(len));
     }
+}
+
+test "simple CJK boundary fast paths match full iterator oracle" {
+    const samples = [_][]const u8{
+        "你好，世界。done",
+        "中文abc测试123",
+        "日本語カタカナ・テスト",
+        "A漢字B",
+        "中文\r\n混排\nnext 世界",
+        "\u{0600}中 a 文",
+        "中\u{3099}文 abc",
+        "中\u{e0100}丁 done",
+        "e\u{0301}中",
+        "中👩‍💻文",
+    };
+    for (samples) |text| {
+        const view = BoundaryView.assumeValid(text);
+        for (0..text.len + 2) |offset| {
+            const expected_is_boundary = blk: {
+                if (offset > text.len) break :blk false;
+                if (offset == 0 or offset == text.len) break :blk true;
+                if ((text[offset] & 0xc0) == 0x80) break :blk false;
+                var iterator = assumeValid(text);
+                while (iterator.next()) |cluster| {
+                    const end = cluster.byte_start + cluster.byte_len;
+                    if (end == offset) break :blk true;
+                    if (end > offset) break :blk false;
+                }
+                break :blk false;
+            };
+            try std.testing.expectEqual(expected_is_boundary, view.isBoundary(offset));
+            try std.testing.expectEqual(
+                referenceNextBoundary(text, offset),
+                view.nextBoundary(offset),
+            );
+            try std.testing.expectEqual(
+                referencePreviousBoundary(text, offset),
+                view.previousBoundary(offset),
+            );
+            try std.testing.expectEqual(
+                referenceNearestBoundary(text, offset),
+                view.nearestBoundary(offset),
+            );
+            for (0..5) |count| {
+                try std.testing.expectEqual(
+                    referenceAdvanceBoundary(text, offset, count),
+                    view.advanceBoundary(offset, count),
+                );
+            }
+            for (0..text.len + 2) |end| {
+                try std.testing.expectEqual(
+                    referenceCountClusters(text, offset, end),
+                    view.countClusters(offset, end),
+                );
+            }
+        }
+    }
+}
+
+fn referenceNextBoundary(text: []const u8, offset: usize) usize {
+    const target = @min(offset, text.len);
+    if (target == text.len) return text.len;
+    var iterator = assumeValid(text);
+    while (iterator.next()) |cluster| {
+        const end = cluster.byte_start + cluster.byte_len;
+        if (end > target) return end;
+    }
+    return text.len;
+}
+
+fn referencePreviousBoundary(text: []const u8, offset: usize) usize {
+    const target = @min(offset, text.len);
+    if (target == 0) return 0;
+    var iterator = assumeValid(text);
+    while (iterator.next()) |cluster| {
+        const end = cluster.byte_start + cluster.byte_len;
+        if (end >= target) return cluster.byte_start;
+    }
+    return 0;
+}
+
+fn referenceNearestBoundary(text: []const u8, offset: usize) usize {
+    const target = @min(offset, text.len);
+    if (target == 0 or target == text.len) return target;
+    var iterator = assumeValid(text);
+    while (iterator.next()) |cluster| {
+        const start = cluster.byte_start;
+        const end = start + cluster.byte_len;
+        if (target == start or target == end) return target;
+        if (target < end) {
+            return if (end - target < target - start) end else start;
+        }
+    }
+    return text.len;
+}
+
+fn referenceAdvanceBoundary(text: []const u8, offset: usize, count: usize) usize {
+    const target = @min(offset, text.len);
+    if (count == 0 or target == text.len) return target;
+    var remaining = count;
+    var iterator = assumeValid(text);
+    while (iterator.next()) |cluster| {
+        const end = cluster.byte_start + cluster.byte_len;
+        if (end <= target) continue;
+        remaining -= 1;
+        if (remaining == 0) return end;
+    }
+    return text.len;
+}
+
+fn referenceCountClusters(text: []const u8, start: usize, end: usize) usize {
+    const limit = @min(end, text.len);
+    const target = @min(start, limit);
+    if (target == limit) return 0;
+    var count: usize = 0;
+    var iterator = assumeValid(text);
+    while (iterator.next()) |cluster| {
+        const cluster_end = cluster.byte_start + cluster.byte_len;
+        if (cluster_end <= target) continue;
+        count += 1;
+        if (cluster_end >= limit) break;
+    }
+    return count;
 }
 
 test "Unicode 17 grapheme conformance" {
