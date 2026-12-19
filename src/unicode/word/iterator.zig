@@ -49,6 +49,31 @@ const anchor_groups = blk: {
 /// accepts letters/numbers and Katakana.
 const anchor_accepts = [4]u3{ 0b101, 0b110, 0b011, 0b000 };
 
+/// Common BMP Han/Hiragana scalars share the UAX #29 `Other` class with
+/// `word_anchor = true`; consecutive scalars form separate word segments.
+/// This narrow proof avoids generated-table lookups for Chinese/Japanese runs.
+inline fn simpleIdeographicOtherAt(text: []const u8, offset: usize) ?u21 {
+    if (offset +| 3 > text.len) return null;
+    const first = text[offset];
+    if ((first & 0xf0) != 0xe0) return null;
+    if ((text[offset + 1] & 0xc0) != 0x80 or
+        (text[offset + 2] & 0xc0) != 0x80) return null;
+    const codepoint: u21 = @intCast(
+        ((@as(u32, first) & 0x0f) << 12) |
+            ((@as(u32, text[offset + 1]) & 0x3f) << 6) |
+            (@as(u32, text[offset + 2]) & 0x3f),
+    );
+    if ((codepoint >= 0x3400 and codepoint <= 0x4dbf) or
+        (codepoint >= 0x4e00 and codepoint <= 0x9fff) or
+        (codepoint >= 0xf900 and codepoint <= 0xfa6d) or
+        (codepoint >= 0xfa70 and codepoint <= 0xfad9) or
+        (codepoint >= 0x3041 and codepoint <= 0x3096))
+    {
+        return codepoint;
+    }
+    return null;
+}
+
 pub const Iterator = struct {
     text: []const u8,
     cursor: usize = 0,
@@ -61,6 +86,19 @@ pub const Iterator = struct {
         if (self.ascii_only) return self.nextAscii();
 
         const start = self.cursor;
+        if (simpleIdeographicOtherAt(self.text, start) != null) {
+            const end = start + 3;
+            if (end == self.text.len or self.text[end] < 0x80 or
+                simpleIdeographicOtherAt(self.text, end) != null)
+            {
+                self.cursor = end;
+                return .{
+                    .byte_start = start,
+                    .byte_len = 3,
+                    .is_word = true,
+                };
+            }
+        }
         const first_packed = scalar.decodeValidPacked(self.text, start);
         const first_codepoint = scalar.packedCodepoint(first_packed);
         var end = start + scalar.packedLength(first_packed);
@@ -655,6 +693,38 @@ test "dictionary word segmentation iterator" {
         try testing.expect(iterator.next() == null);
         try testing.expectEqual(case.text.len, start);
     }
+}
+
+test "simple ideographic word fast path matches properties and segments" {
+    var codepoint: u21 = 0x3041;
+    while (codepoint <= 0xffff) : (codepoint += 1) {
+        if (codepoint >= 0xd800 and codepoint <= 0xdfff) continue;
+        var buffer: [4]u8 = undefined;
+        const len = std.unicode.utf8Encode(codepoint, &buffer) catch unreachable;
+        if (simpleIdeographicOtherAt(buffer[0..len], 0) == null) continue;
+        const props = rules.propertiesAssumeValid(codepoint);
+        try std.testing.expectEqual(Class.other, props.class);
+        try std.testing.expect(props.word_anchor);
+        try std.testing.expect(props.letter);
+    }
+
+    const text = "中文abc日本語";
+    const expected = [_]Segment{
+        .{ .byte_start = 0, .byte_len = 3, .is_word = true },
+        .{ .byte_start = 3, .byte_len = 3, .is_word = true },
+        .{ .byte_start = 6, .byte_len = 3, .is_word = true },
+        .{ .byte_start = 9, .byte_len = 3, .is_word = true },
+        .{ .byte_start = 12, .byte_len = 3, .is_word = true },
+        .{ .byte_start = 15, .byte_len = 3, .is_word = true },
+    };
+    var iterator = try segments(text);
+    for (expected) |want| {
+        const actual = iterator.next().?;
+        try std.testing.expectEqual(want.byte_start, actual.byte_start);
+        try std.testing.expectEqual(want.byte_len, actual.byte_len);
+        try std.testing.expectEqual(want.is_word, actual.is_word);
+    }
+    try std.testing.expect(iterator.next() == null);
 }
 
 test "Unicode 17 word-boundary conformance" {
